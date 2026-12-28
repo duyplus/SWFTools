@@ -1,0 +1,1 @@
+"""Core converters for SWFTools."""

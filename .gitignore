@@ -1,18 +1,79 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
+# Created by .ignore support plugin (hsz.mobi)
+### Scala template
+*.class
+*.log
 
-# Other files and folders
-.settings/
+# Custom
+.codegraph/
+.agents/
+.specify/
+.vscode/
+dist/
+docs/
 
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
+# sbt specific
+.cache
+.history
+.lib/
+dist/*
+target/
+lib_managed/
+src_managed/
+project/boot/
+project/plugins/project/
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# Scala-IDE specific
+.scala_dependencies
+.worksheet
+
+### Example user template template
+### Example user template
+
+# IntelliJ project files
+.idea
+*.iml
+out
+gen
+
+# Python & PyInstaller
+__pycache__/
+*.pyc
+build/
+*.spec
+*.build/
+*.dist/
+*.onefile-build/### Scala template
+*.class
+*.log
+
+# sbt specific
+.cache
+.history
+.lib/
+dist/*
+target/
+lib_managed/
+src_managed/
+project/boot/
+project/plugins/project/
+
+# Scala-IDE specific
+.scala_dependencies
+.worksheet
+### Example user template template
+### Example user template
+
+# IntelliJ project files
+.idea
+*.iml
+out
+gen
+
+# Python & PyInstaller
+__pycache__/
+*.pyc
+build/
+*.spec
+*.build/
+*.dist/
+*.onefile-build/
