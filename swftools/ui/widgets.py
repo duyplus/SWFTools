@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import tkinter as tk
 import tkinter.font as tkfont
-from typing import Callable
+from typing import Callable, Sequence
 
 from swftools.ui.icons import load_svg_icon
 from swftools.ui.preview import encode_png_rgb
@@ -1068,3 +1068,196 @@ class FpsStepper(tk.Frame):
         return None
 
     config = configure
+
+
+class SmoothSlider(tk.Canvas):
+    """Slim dark pill slider with circular thumb bound to an IntVar."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        variable: tk.IntVar,
+        *,
+        from_: int = 0,
+        to: int = 100,
+        width: int = 96,
+        height: int = 24,
+        command: Callable[[], None] | None = None,
+        bg_surface: str = BG_CARD,
+    ) -> None:
+        super().__init__(parent, width=width, height=height, bg=bg_surface, highlightthickness=0, bd=0, cursor="hand2")
+        self._var = variable
+        self._from = int(from_)
+        self._to = int(to)
+        self._width = width
+        self._height = height
+        self._command = command
+        self._enabled = True
+        self._hovered = False
+        self._dragging = False
+
+        self._trace_id = self._var.trace_add("write", lambda *_: self._draw())
+        self.bind("<Enter>", lambda _e: self._set_hover(True))
+        self.bind("<Leave>", lambda _e: self._set_hover(False))
+        self.bind("<ButtonPress-1>", self._on_press)
+        self.bind("<B1-Motion>", self._on_drag)
+        self.bind("<ButtonRelease-1>", self._on_release)
+        self.bind("<Configure>", lambda _e: self._draw())
+        self.bind("<Destroy>", self._on_destroy)
+        self._draw()
+
+    def _set_hover(self, hovered: bool) -> None:
+        self._hovered = hovered
+        self._draw()
+
+    def _set_from_x(self, x: float) -> None:
+        pad = 8.0
+        w = max(32.0, float(self.winfo_width() if self.winfo_width() > 1 else self._width))
+        span = max(1.0, w - pad * 2)
+        frac = max(0.0, min(1.0, (x - pad) / span))
+        val = int(round(self._from + frac * (self._to - self._from)))
+        if val != self._var.get():
+            self._var.set(val)
+            if self._command is not None:
+                self._command()
+
+    def _on_press(self, event: tk.Event) -> None:
+        if not self._enabled:
+            return
+        self._dragging = True
+        self._set_from_x(event.x)
+
+    def _on_drag(self, event: tk.Event) -> None:
+        if self._enabled and self._dragging:
+            self._set_from_x(event.x)
+
+    def _on_release(self, _e=None) -> None:
+        self._dragging = False
+        self._draw()
+
+    def _draw(self) -> None:
+        self.delete("all")
+        w = float(self.winfo_width() if self.winfo_width() > 1 else self._width)
+        h = float(self._height)
+        cy = h / 2.0
+        pad = 8.0
+        span = max(1.0, w - pad * 2)
+
+        val = max(self._from, min(self._to, self._var.get()))
+        frac = (val - self._from) / max(1, self._to - self._from)
+        cx = pad + frac * span
+
+        trough_col = "#1E293B" if self._enabled else "#151C28"
+        fill_col = ACCENT_SKY if self._enabled else "#334155"
+        draw_rounded_rect(self, pad, cy - 2.5, w - pad, cy + 2.5, 2.5, fill=trough_col, outline="")
+        if cx > pad + 2:
+            draw_rounded_rect(self, pad, cy - 2.5, cx, cy + 2.5, 2.5, fill=fill_col, outline="")
+
+        r = 6.5 if (self._hovered or self._dragging) and self._enabled else 5.5
+        knob_col = TEXT if self._enabled else TEXT_MUTED
+        knob_out = ACCENT_SKY if (self._hovered or self._dragging) and self._enabled else BORDER_LIGHT
+        self.create_oval(cx - r, cy - r, cx + r, cy + r, fill=knob_col, outline=knob_out, width=1.2)
+
+    def configure(self, cnf=None, **kw):  # type: ignore[override]
+        if "state" in kw:
+            st = kw.pop("state")
+            self._enabled = st != "disabled"
+            super().configure(cursor="hand2" if self._enabled else "arrow")
+            self._draw()
+        if kw or cnf:
+            return super().configure(cnf, **kw)
+        return None
+
+    config = configure
+
+    def _on_destroy(self, _e=None) -> None:
+        try:
+            self._var.trace_remove("write", self._trace_id)
+        except tk.TclError:
+            pass
+
+
+class SegmentedControl(tk.Frame):
+    """Compact pill segmented selector bound to a StringVar."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        variable: tk.StringVar,
+        options: Sequence[tuple[str, str]],
+        *,
+        command: Callable[[], None] | None = None,
+        bg_surface: str = BG_CARD,
+    ) -> None:
+        super().__init__(parent, bg=BG_WELL, highlightthickness=1, highlightbackground=BORDER_LIGHT, padx=2, pady=2)
+        self._var = variable
+        self._items = list(options)
+        self._command = command
+        self._enabled = True
+        self._hover_val: str | None = None
+        self._labels: dict[str, tk.Label] = {}
+
+        for val, text in self._items:
+            lbl = tk.Label(
+                self,
+                text=text,
+                font=("Segoe UI", 8, "bold"),
+                padx=9,
+                pady=3,
+                cursor="hand2",
+            )
+            lbl.pack(side="left", padx=1)
+            lbl.bind("<Button-1>", lambda _e, v=val: self._select(v))
+            lbl.bind("<Enter>", lambda _e, v=val: self._set_hover(v))
+            lbl.bind("<Leave>", lambda _e: self._set_hover(None))
+            self._labels[val] = lbl
+
+        self._trace_id = self._var.trace_add("write", lambda *_: self._refresh())
+        self.bind("<Destroy>", self._on_destroy)
+        self._refresh()
+
+    def _set_hover(self, val: str | None) -> None:
+        self._hover_val = val
+        self._refresh()
+
+    def _select(self, val: str) -> None:
+        if not self._enabled:
+            return
+        if self._var.get() != val:
+            self._var.set(val)
+            if self._command is not None:
+                self._command()
+
+    def _refresh(self) -> None:
+        cur = self._var.get()
+        for val, lbl in self._labels.items():
+            active = val == cur
+            if not self._enabled:
+                lbl.configure(
+                    bg=BG_ROW_SELECT if active else BG_WELL,
+                    fg=TEXT_MUTED,
+                    cursor="arrow",
+                )
+            elif active:
+                lbl.configure(bg=BG_ROW_SELECT, fg=ACCENT_SKY, cursor="hand2")
+            elif val == self._hover_val:
+                lbl.configure(bg=BG_ROW_HOVER, fg=TEXT, cursor="hand2")
+            else:
+                lbl.configure(bg=BG_WELL, fg=TEXT_MUTED, cursor="hand2")
+
+    def configure(self, cnf=None, **kw):  # type: ignore[override]
+        if "state" in kw:
+            st = kw.pop("state")
+            self._enabled = st != "disabled"
+            self._refresh()
+        if kw or cnf:
+            return super().configure(cnf, **kw)
+        return None
+
+    config = configure
+
+    def _on_destroy(self, _e=None) -> None:
+        try:
+            self._var.trace_remove("write", self._trace_id)
+        except tk.TclError:
+            pass

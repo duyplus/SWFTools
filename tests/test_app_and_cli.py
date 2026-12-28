@@ -15,8 +15,10 @@ from swftools.ui.widgets import (
     FpsStepper,
     RoundedButton,
     RoundedEntry,
+    SegmentedControl,
     SmoothProgressBar,
     SmoothScrollbar,
+    SmoothSlider,
     ToggleSwitch,
 )
 from tests.helpers import write_gif
@@ -29,7 +31,7 @@ class TestCliAndGuiApp(unittest.TestCase):
         assert icon is not None
         self.assertTrue(icon.is_file())
         self.assertEqual(icon.name, "favicon.ico")
-    def test_cli_single_file_and_recursive_icon(self) -> None:
+    def test_cli_single_file_and_recursive_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             g1 = write_gif(root / "one.gif", 2, 2, [(255, 0, 0), (0, 0, 0)], [{"indices": b"\x00\x00\x00\x00"}])
@@ -40,10 +42,13 @@ class TestCliAndGuiApp(unittest.TestCase):
             self.assertEqual(rc1, 0)
             self.assertTrue(out1.read_bytes().startswith(b"CWS\x0a"))
 
-            rc2 = cli_main.main([str(root), "--icon", "-r", "--fps", "30", "--fixed-fps"])
+            rc2 = cli_main.main([str(root), "-r", "--fps", "30", "--fixed-fps", "--remove-bg", "--bg-mode", "global", "--bg-color", "444444", "--despeckle", "--auto-crop", "--resize", "8x8"])
             self.assertEqual(rc2, 0)
-            self.assertTrue((root / "icon.swf").read_bytes().startswith(b"CWS\x0a"))
-            self.assertTrue((root / "sub" / "icon.swf").read_bytes().startswith(b"CWS\x0a"))
+            self.assertTrue((root / "one.swf").read_bytes().startswith(b"CWS\x0a"))
+            self.assertTrue((root / "sub" / "two.swf").read_bytes().startswith(b"CWS\x0a"))
+            rc3 = cli_main.main([str(g1), str(root / "nodespeckle.swf"), "--remove-bg", "--no-despeckle"])
+            self.assertEqual(rc3, 0)
+            self.assertTrue((root / "nodespeckle.swf").read_bytes().startswith(b"CWS\x0a"))
 
     def test_gui_headless_queue_and_conversion(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -65,6 +70,20 @@ class TestCliAndGuiApp(unittest.TestCase):
                 added, skipped = app.add_paths([g1, bad])
                 self.assertEqual((added, skipped), (1, 1))
                 self.assertEqual(len(app.tree.get_children()), 1)
+
+                # Wait briefly for preview to load and verify instant compare toggle with cached PhotoImage
+                deadline_p = time.monotonic() + 3.0
+                while not app._preview_orig_photos and time.monotonic() < deadline_p:
+                    tk_root.update()
+                    time.sleep(0.02)
+                self.assertTrue(app._preview_orig_photos)
+                self.assertTrue(app._preview_proc_photos)
+                app._toggle_compare_orig()
+                self.assertTrue(app._compare_orig)
+                self.assertIs(app._preview_photos, app._preview_orig_photos)
+                app._toggle_compare_orig()
+                self.assertFalse(app._compare_orig)
+                self.assertIs(app._preview_photos, app._preview_proc_photos)
 
                 started = app.start_conversion()
                 self.assertTrue(started)
@@ -137,6 +156,18 @@ class TestCliAndGuiApp(unittest.TestCase):
             self.assertEqual(len(sb.find_all()), 0)
             sb.set(0.0, 0.4)
             self.assertGreater(len(sb.find_all()), 0)
+
+            s_var = tk.IntVar(value=35)
+            sl = SmoothSlider(root, s_var, from_=0, to=120)
+            sl.pack()
+            sl.configure(state="disabled")
+            sl.configure(state="normal")
+
+            seg_var = tk.StringVar(value="edge")
+            seg = SegmentedControl(root, seg_var, [("edge", "Từ viền"), ("global", "Toàn ảnh")])
+            seg.pack()
+            seg._select("global")
+            self.assertEqual(seg_var.get(), "global")
             root.update()
         finally:
             root.destroy()

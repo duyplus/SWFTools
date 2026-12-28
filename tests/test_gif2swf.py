@@ -39,11 +39,38 @@ class TestGif2SwfCore(unittest.TestCase):
             tag_types = [t for t, _ in parsed["tags"]]
             self.assertEqual(tag_types[0], 69)  # FileAttributes
             self.assertEqual(struct.unpack("<I", parsed["tags"][0][1])[0], 0x00000008)
+            self.assertNotIn(9, tag_types)   # No SetBackgroundColor (keep transparent stage)
             self.assertIn(36, tag_types)  # DefineBitsLossless2
             self.assertIn(32, tag_types)  # DefineShape3
             self.assertIn(26, tag_types)  # PlaceObject2
             self.assertEqual(tag_types.count(1), 2)  # ShowFrame
             self.assertEqual(tag_types[-1], 0)  # End
+
+            # Verify uniform frame timing (11 * 0.08s @ 24fps = 22 frames, no stutter)
+            # and PlaceObject2 0x02/0x03 without RemoveObject2 (tag 28), plus non-negative stage_rect
+            frames_11 = [(bytes([i * 20, 0, 0, 255]) * 4, 0.08) for i in range(11)]
+            anim_swf = build_swf(2, 2, frames_11, fps=24, smooth=False)
+            anim_parsed = parse_swf_tags(anim_swf)
+            self.assertEqual(anim_parsed["frame_count"], 22)
+            anim_tags = [t for t, _ in anim_parsed["tags"]]
+            self.assertNotIn(9, anim_tags)
+            self.assertNotIn(28, anim_tags)
+            place_payloads = [p for t, p in anim_parsed["tags"] if t == 26]
+            self.assertEqual(place_payloads[0][0], 0x02)  # HasCharacter
+            self.assertEqual(place_payloads[1][0], 0x03)  # HasCharacter | Move
+            # Verify SWF header FrameSize starts at (0, 0)
+            import zlib
+            body = zlib.decompress(anim_swf[8:])
+            nbits = body[0] >> 3
+            bits = "".join(f"{b:08b}" for b in body[: (5 + 4 * nbits + 7) // 8])
+            def _sb(s: str) -> int:
+                v = int(s, 2)
+                return v - (1 << len(s)) if s[0] == "1" else v
+            rect = [_sb(bits[5 + i * nbits : 5 + (i + 1) * nbits]) for i in range(4)]
+            self.assertEqual(rect[0], 0)
+            self.assertEqual(rect[2], 0)
+            self.assertEqual(rect[1], 40)
+            self.assertEqual(rect[3], 40)
 
     def test_animated_transparency_disposal_and_dedup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -137,20 +164,20 @@ class TestGif2SwfCore(unittest.TestCase):
             c = root / "sub" / "a.gif"
             out = Path(tmp) / "out"
 
-            # Same folder + --icon without output_dir -> collision detected
-            same_dir_icon = plan_batch_outputs([a, b], output_dir=None, icon=True)
-            dups = find_duplicate_outputs(same_dir_icon)
+            # Colliding explicit destination pairs detected
+            dups = find_duplicate_outputs([(a, out / "dup.swf"), (b, out / "dup.swf")])
             self.assertEqual(len(dups), 1)
 
-            # With output_dir + --icon -> disambiguated, no collisions
-            out_icon = plan_batch_outputs([a, b, c], output_dir=out, icon=True, root_dirs=[root])
-            self.assertEqual(find_duplicate_outputs(out_icon), {})
-            self.assertEqual(len({d.resolve() for _, d in out_icon}), 3)
-
-            # With output_dir + normal swf -> preserves subfolder
-            out_norm = plan_batch_outputs([a, c], output_dir=out, icon=False, root_dirs=[root])
+            # With output_dir -> preserves subfolder and disambiguates duplicate stems
+            out_norm = plan_batch_outputs([a, c], output_dir=out, root_dirs=[root])
             self.assertEqual(out_norm[0][1], out / "a.swf")
             self.assertEqual(out_norm[1][1], out / "sub" / "a.swf")
+
+            # Without root_dirs, duplicate stems get numeric suffix _2
+            out_dup = plan_batch_outputs([a, c], output_dir=out)
+            self.assertEqual(find_duplicate_outputs(out_dup), {})
+            self.assertEqual(out_dup[0][1], out / "a.swf")
+            self.assertEqual(out_dup[1][1], out / "a_2.swf")
 
 
 if __name__ == "__main__":

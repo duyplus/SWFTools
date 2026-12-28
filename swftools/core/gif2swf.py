@@ -6,7 +6,9 @@ import os
 import struct
 import zlib
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
+
+from swftools.core.bgremove import BgRemoveConfig, compute_target_size, process_frames, resize_rgba_hq
 
 
 class BitWriter:
@@ -66,7 +68,7 @@ def _pack_rect(xmin: int, xmax: int, ymin: int, ymax: int) -> bytes:
     return bw.to_bytes()
 
 
-def _pack_matrix(scale_x: int, scale_y: int, tx: int = 0, ty: int = 0) -> bytes:
+def _pack_matrix(scale_x: int, scale_y: int) -> bytes:
     bw = BitWriter()
     bw.write_bits(1, 1)  # HasScale
     sbits = _min_signed_bits(scale_x, scale_y)
@@ -74,10 +76,9 @@ def _pack_matrix(scale_x: int, scale_y: int, tx: int = 0, ty: int = 0) -> bytes:
     bw.write_signed_bits(scale_x, sbits)
     bw.write_signed_bits(scale_y, sbits)
     bw.write_bits(0, 1)  # HasRotate
-    tbits = _min_signed_bits(tx, ty) if (tx or ty) else 1
-    bw.write_bits(tbits, 5)
-    bw.write_signed_bits(tx, tbits)
-    bw.write_signed_bits(ty, tbits)
+    bw.write_bits(1, 5)  # NTranslateBits = 1
+    bw.write_signed_bits(0, 1)
+    bw.write_signed_bits(0, 1)
     return bw.to_bytes()
 
 
@@ -345,12 +346,20 @@ def _define_bits_lossless2(char_id: int, width: int, height: int, rgba: bytes) -
     return _swf_tag(36, payload)
 
 
-def _define_shape3(shape_id: int, bitmap_id: int, width: int, height: int) -> bytes:
+def _define_shape3(
+    shape_id: int,
+    bitmap_id: int,
+    width: int,
+    height: int,
+    *,
+    smooth: bool = True,
+) -> bytes:
     w_twips = width * 20
     h_twips = height * 20
     bounds = _pack_rect(0, w_twips, 0, h_twips)
 
-    fill_styles = bytearray([1, 0x41])  # 1 fill style: clipped smoothed bitmap
+    fill_type = 0x41 if smooth else 0x43  # Clipped bitmap fill (smoothed / non-smoothed)
+    fill_styles = bytearray([1, fill_type])
     fill_styles.extend(struct.pack("<H", bitmap_id))
     fill_styles.extend(_pack_matrix(20 << 16, 20 << 16))
     line_styles = b"\x00"  # 0 line styles
@@ -405,6 +414,8 @@ def build_swf(
     frames: list[tuple[bytes, float]],
     fps: int = 24,
     fixed_fps: bool = False,
+    *,
+    smooth: bool = True,
 ) -> bytes:
     """Build a compressed SWF v10 (CWS) byte stream from RGBA frames."""
     if not 1 <= fps <= 60:
@@ -430,7 +441,7 @@ def build_swf(
             shape_id = next_id + 1
             next_id += 2
             tags.extend(_define_bits_lossless2(bmp_id, width, height, rgba))
-            tags.extend(_define_shape3(shape_id, bmp_id, width, height))
+            tags.extend(_define_shape3(shape_id, bmp_id, width, height, smooth=smooth))
             unique_shapes[rgba] = shape_id
 
         repeat_count = 1 if fixed_fps else max(1, round(delay_sec * fps))
@@ -456,10 +467,50 @@ def build_swf(
     return b"CWS" + bytes([10]) + struct.pack("<I", uncompressed_len) + zlib.compress(body, 9)
 
 
-def convert_file(src: Path, dst: Path, fps: int = 24, fixed_fps: bool = False) -> tuple[int, int, int]:
+def convert_file(
+    src: Path,
+    dst: Path,
+    fps: int = 24,
+    fixed_fps: bool = False,
+    *,
+    bg_remove: BgRemoveConfig | None = None,
+    resize: tuple[int | None, int | None] | None = None,
+    smooth: bool = True,
+    frame_cb: Callable[[int, int], None] | None = None,
+    cancel_check: Callable[[], bool] | None = None,
+) -> tuple[int, int, int]:
     """Convert a GIF file to an SWF file, returning (width, height, gif_frame_count)."""
     w, h, frames = decode_gif(src)
-    swf_bytes = build_swf(w, h, frames, fps=fps, fixed_fps=fixed_fps)
+    if bg_remove is not None and (bg_remove.enabled or bg_remove.auto_crop):
+        w, h, frames = process_frames(
+            w,
+            h,
+            frames,
+            bg_remove,
+            frame_cb=frame_cb,
+            cancel_check=cancel_check,
+        )
+    if resize is not None and (resize[0] is not None or resize[1] is not None):
+        tw, th = compute_target_size(w, h, resize[0], resize[1])
+        if (tw, th) != (w, h):
+            rcache: dict[bytes, bytes] = {}
+            resized: list[tuple[bytes, float]] = []
+            for rgba, delay in frames:
+                r_rgba = rcache.get(rgba)
+                if r_rgba is None:
+                    r_rgba = resize_rgba_hq(rgba, w, h, tw, th)
+                    rcache[rgba] = r_rgba
+                resized.append((r_rgba, delay))
+            w, h, frames = tw, th, resized
+
+    swf_bytes = build_swf(
+        w,
+        h,
+        frames,
+        fps=fps,
+        fixed_fps=fixed_fps,
+        smooth=smooth,
+    )
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_bytes(swf_bytes)
     return w, h, len(frames)
@@ -507,15 +558,11 @@ def plan_batch_outputs(
     sources: Sequence[Path],
     *,
     output_dir: Path | None = None,
-    icon: bool = False,
     root_dirs: Sequence[Path] = (),
 ) -> list[tuple[Path, Path]]:
     """Plan (src, dst) pairs for batch conversion, disambiguating collisions when output_dir is given."""
     if output_dir is None:
-        return [
-            (src, src.with_name("icon.swf") if icon else src.with_suffix(".swf"))
-            for src in sources
-        ]
+        return [(src, src.with_suffix(".swf")) for src in sources]
 
     resolved_roots = [r.resolve() for r in root_dirs]
     claimed: set[str] = set()
@@ -529,26 +576,15 @@ def plan_batch_outputs(
                 rel = src_res.relative_to(root)
                 break
 
-        if icon:
-            if rel is not None and rel.parent != Path("."):
-                candidate = output_dir / rel.parent / "icon.swf"
-            else:
-                candidate = output_dir / src.stem / "icon.swf"
-            base_parent_name = candidate.parent.name
-            n = 2
-            while _norm_key(candidate) in claimed:
-                candidate = candidate.parent.parent / f"{base_parent_name}_{n}" / "icon.swf"
-                n += 1
+        if rel is not None:
+            candidate = (output_dir / rel).with_suffix(".swf")
         else:
-            if rel is not None:
-                candidate = (output_dir / rel).with_suffix(".swf")
-            else:
-                candidate = output_dir / f"{src.stem}.swf"
-            base_stem = candidate.stem
-            n = 2
-            while _norm_key(candidate) in claimed:
-                candidate = candidate.with_name(f"{base_stem}_{n}.swf")
-                n += 1
+            candidate = output_dir / f"{src.stem}.swf"
+        base_stem = candidate.stem
+        n = 2
+        while _norm_key(candidate) in claimed:
+            candidate = candidate.with_name(f"{base_stem}_{n}.swf")
+            n += 1
 
         claimed.add(_norm_key(candidate))
         planned.append((src, candidate))

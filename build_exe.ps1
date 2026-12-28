@@ -51,7 +51,7 @@ try {
             exit 1
         }
 
-        Write-Host "Building SWFTools-GIF2SWF.exe with Nuitka..."
+        Write-Host "Building SWFTools.exe with Nuitka..."
         python -m nuitka `
             --standalone `
             --onefile `
@@ -63,14 +63,14 @@ try {
             --assume-yes-for-downloads `
             --remove-output `
             --output-dir=dist `
-            --output-filename=SWFTools-GIF2SWF.exe `
+            --output-filename=SWFTools.exe `
             main.py
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }
     } else {
-        Write-Host "Building SWFTools-GIF2SWF.exe with PyInstaller..."
-        pyinstaller --noconfirm --clean --onefile --windowed --icon "$icon" --add-data "$icon;." --name "SWFTools-GIF2SWF" main.py
+        Write-Host "Building SWFTools.exe with PyInstaller..."
+        pyinstaller --noconfirm --clean --onefile --windowed --icon "$icon" --add-data "$icon;." --name "SWFTools" main.py
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }
@@ -80,7 +80,7 @@ try {
     Remove-BuildArtifacts
 }
 
-$exe = Join-Path $PSScriptRoot "dist\SWFTools-GIF2SWF.exe"
+$exe = Join-Path $PSScriptRoot "dist\SWFTools.exe"
 if (-not (Test-Path $exe)) {
     Write-Error "Build failed: $exe not found."
     exit 1

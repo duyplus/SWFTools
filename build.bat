@@ -10,7 +10,7 @@ set "EXIT_CODE=%ERRORLEVEL%"
 
 if %EXIT_CODE% EQU 0 (
     echo.
-    echo [OK] Build hoan tat: dist\SWFTools-GIF2SWF.exe
+    echo [OK] Build hoan tat: dist\SWFTools.exe
 ) else (
     echo.
     echo [FAIL] Build that bai ^(ma loi %EXIT_CODE%^).
