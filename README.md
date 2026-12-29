@@ -17,7 +17,7 @@ Công cụ chuyển đổi **GIF sang SWF v10 (`CWS`, ActionScript 3, RGBA lossl
 
 ## Mở ứng dụng
 
-Nếu đã có bản đóng gói, mở `dist\SWFTools.exe`.
+Nếu đã có bản đóng gói, mở `SWFTools.exe` ngay tại thư mục gốc dự án.
 
 Để chạy từ mã nguồn, dùng **Python 3.10+**. Giao diện hiện cần **tkinter và Tcl/Tk 9.0+** để hiển thị biểu tượng SVG; đây là thành phần của bản cài Python, không cài bằng `pip`. Môi trường đã kiểm tra: Python 3.14, Tcl/Tk 9.0, Pillow 13.0.0.
 
@@ -93,7 +93,7 @@ Hoặc chỉ định bundler:
 build.bat nuitka
 build.bat pyinstaller
 ```
-Script sẽ tự động chạy toàn bộ unit test, build ra `dist\SWFTools.exe` và dọn sạch các file/thư mục build tạm.
+Script sẽ tự động chạy toàn bộ unit test, build ra `SWFTools.exe` ngay tại thư mục gốc dự án và dọn sạch các file/thư mục build tạm.
 
 Nếu khi đóng gói có cảnh báo thiếu Windows Runtime DLL, máy chạy bản EXE cần được cài Windows Runtime tương ứng.
 

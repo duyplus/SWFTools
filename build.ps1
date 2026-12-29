@@ -13,10 +13,7 @@ function Remove-BuildArtifacts {
         (Join-Path $PSScriptRoot "*.spec"),
         (Join-Path $PSScriptRoot "*.build"),
         (Join-Path $PSScriptRoot "*.dist"),
-        (Join-Path $PSScriptRoot "*.onefile-build"),
-        (Join-Path $PSScriptRoot "dist\*.build"),
-        (Join-Path $PSScriptRoot "dist\*.dist"),
-        (Join-Path $PSScriptRoot "dist\*.onefile-build")
+        (Join-Path $PSScriptRoot "*.onefile-build")
     )
 
     foreach ($t in $targets) {
@@ -68,7 +65,7 @@ try {
             --include-package=ui `
             --assume-yes-for-downloads `
             --remove-output `
-            --output-dir=dist `
+            --output-dir="$PSScriptRoot" `
             --output-filename=SWFTools.exe `
             main.py
         if ($LASTEXITCODE -ne 0) {
@@ -76,7 +73,7 @@ try {
         }
     } else {
         Write-Host "Building SWFTools.exe with PyInstaller..."
-        pyinstaller --noconfirm --clean --onefile --windowed --icon "$icon" --add-data "$icon;." --name "SWFTools" main.py
+        pyinstaller --noconfirm --clean --onefile --windowed --icon "$icon" --add-data "$icon;." --distpath "$PSScriptRoot" --name "SWFTools" main.py
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }
@@ -86,7 +83,7 @@ try {
     Remove-BuildArtifacts
 }
 
-$exe = Join-Path $PSScriptRoot "dist\SWFTools.exe"
+$exe = Join-Path $PSScriptRoot "SWFTools.exe"
 if (-not (Test-Path $exe)) {
     Write-Error "Build failed: $exe not found."
     exit 1
