@@ -8,7 +8,7 @@ import zlib
 from pathlib import Path
 from typing import Callable, Sequence
 
-from swftools.core.bgremove import BgRemoveConfig, compute_target_size, process_frames, resize_rgba_hq
+from core.bgremove import BgRemoveConfig, compute_target_size, process_frames, resize_rgba_hq
 
 
 class BitWriter:

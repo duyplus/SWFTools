@@ -7,8 +7,8 @@ import tkinter as tk
 import tkinter.font as tkfont
 from typing import Callable, Sequence
 
-from swftools.ui.icons import load_svg_icon
-from swftools.ui.preview import encode_png_rgb
+from ui.icons import load_svg_icon
+from ui.preview import encode_png_rgb
 
 BG_ROOT = "#090E1A"
 BG_CARD = "#111827"

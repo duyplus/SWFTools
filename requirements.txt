@@ -1,0 +1,7 @@
+# Runtime dependency: image loading, transparent effects, and APNG export.
+# Supports the project's Python 3.10+ range, including Python 3.14.
+Pillow>=12.0.0,<14.0.0
+
+# GUI prerequisite: Python with tkinter and Tcl/Tk 9.0+ (native SVG icons).
+# tkinter/Tcl/Tk must be provided by the Python installation, not pip.
+# Optional EXE build tools (Nuitka/zstandard or PyInstaller): see README.md.

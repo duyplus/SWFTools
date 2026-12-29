@@ -1,11 +1,11 @@
-"""Tests for swftools.ui.preview."""
+"""Tests for ui.preview."""
 
 from __future__ import annotations
 
 import tkinter as tk
 import unittest
 
-from swftools.ui.preview import (
+from ui.preview import (
     build_preview_frames,
     composite_checkerboard,
     compute_preview_size,

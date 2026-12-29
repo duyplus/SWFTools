@@ -11,8 +11,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from swftools.core.bgremove import BgRemoveConfig, parse_hex_color
-from swftools.core.gif2swf import build_swf, collect_gif_paths, convert_file, decode_gif
+from core.bgremove import BgRemoveConfig, parse_hex_color
+from core.gif2swf import build_swf, collect_gif_paths, convert_file, decode_gif
 
 __all__ = ["decode_gif", "build_swf", "convert_file", "main"]
 
@@ -20,7 +20,7 @@ __all__ = ["decode_gif", "build_swf", "convert_file", "main"]
 def main(argv: list[str] | None = None) -> int:
     args_list = sys.argv[1:] if argv is None else argv
     if not args_list or args_list == ["--gui"]:
-        from swftools.ui.app import launch_gui
+        from ui.app import launch_gui
 
         return launch_gui()
 

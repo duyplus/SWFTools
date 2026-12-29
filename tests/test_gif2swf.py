@@ -1,4 +1,4 @@
-"""Tests for swftools.core.gif2swf."""
+"""Tests for core.gif2swf."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from swftools.core.gif2swf import (
+from core.gif2swf import (
     build_swf,
     collect_gif_paths,
     convert_file,

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
-from swftools.core.bgremove import (
+from core.bgremove import (
     BgRemoveConfig,
     compute_content_bbox,
     compute_target_size,
@@ -26,21 +26,22 @@ from swftools.core.bgremove import (
     process_frames,
     sample_region_color,
 )
-from swftools.core.gif2swf import (
+from core.gif2swf import (
     collect_gif_paths,
     convert_file,
     decode_gif,
     find_duplicate_outputs,
     plan_batch_outputs,
 )
-from swftools.ui.icons import load_svg_icon
-from swftools.ui.preview import (
+from ui.icons import load_svg_icon
+from ui.animation import AnimationTab
+from ui.preview import (
     composite_checkerboard,
     compute_preview_size,
     encode_png_rgb,
     scale_rgba,
 )
-from swftools.ui.widgets import (
+from ui.widgets import (
     ACCENT_RUN,
     ACCENT_SKY,
     ACCENT_SKY_SOFT,
@@ -69,7 +70,7 @@ from swftools.ui.widgets import (
     ToggleSwitch,
     draw_rounded_rect,
 )
-from swftools.ui.win32 import (
+from ui.win32 import (
     WindowsFileDropTarget,
     apply_dark_titlebar,
     enable_dpi_awareness,
@@ -98,9 +99,9 @@ def _norm(path: Path) -> str:
 def _resolve_icon_path() -> Path | None:
     candidates: list[Path] = []
     if hasattr(sys, "_MEIPASS"):
-        candidates.append(Path(getattr(sys, "_MEIPASS")) / "favicon.ico")
-    candidates.append(Path(__file__).resolve().parents[2] / "favicon.ico")
-    candidates.append(Path(sys.executable).resolve().parent / "favicon.ico")
+        candidates.append(Path(getattr(sys, "_MEIPASS")) / "icon.ico")
+    candidates.append(Path(__file__).resolve().parents[1] / "icon.ico")
+    candidates.append(Path(sys.executable).resolve().parent / "icon.ico")
     for p in candidates:
         if p.is_file():
             return p
@@ -112,7 +113,7 @@ class Gif2SwfApp:
 
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("SWFTools · GIF to SWF")
+        self.root.title("SWFTools · GIF to SWF & Tạo ảnh động")
         self.root.configure(bg=BG_ROOT)
         self.root.minsize(1000, 700)
         icon_path = _resolve_icon_path()
@@ -192,6 +193,9 @@ class Gif2SwfApp:
         style.theme_use("clam")
 
         style.configure(".", background=BG_ROOT, foreground=TEXT, font=("Segoe UI", 9))
+        style.configure("Tools.TNotebook", background=BG_ROOT, borderwidth=0)
+        style.configure("Tools.TNotebook.Tab", background=BG_CARD, foreground=TEXT_MUTED, padding=(20, 10))
+        style.map("Tools.TNotebook.Tab", background=[("selected", BG_CARD_ALT)], foreground=[("selected", ACCENT_SKY)])
         style.layout("Modern.Treeview", [("Modern.Treeview.treearea", {"sticky": "nswe"})])
         style.configure(
             "Modern.Treeview",
@@ -236,7 +240,11 @@ class Gif2SwfApp:
         )
 
     def _build_ui(self) -> None:
-        outer = tk.Frame(self.root, bg=BG_ROOT, padx=18, pady=16)
+        self.notebook = ttk.Notebook(self.root, style="Tools.TNotebook")
+        self.notebook.pack(fill="both", expand=True)
+        self.gif_tab = tk.Frame(self.notebook, bg=BG_ROOT)
+        self.notebook.add(self.gif_tab, text="GIF → SWF")
+        outer = tk.Frame(self.gif_tab, bg=BG_ROOT, padx=18, pady=16)
         outer.pack(fill="both", expand=True)
         outer.grid_columnconfigure(0, weight=1)
         outer.grid_rowconfigure(2, weight=1)
@@ -683,6 +691,9 @@ class Gif2SwfApp:
             btns_right, "Chuyển đổi", self.start_conversion, variant="primary", icon="bolt", height=36, padx=16, bg_surface=BG_ROOT
         )
         self.btn_convert.pack(side="left")
+        self.animation_tab = AnimationTab(self.notebook)
+        self.notebook.add(self.animation_tab, text="Tạo ảnh động")
+        self.notebook.enable_traversal()
 
     def _set_status_dot(self, color: str) -> None:
         self.status_dot.delete("all")
@@ -695,16 +706,20 @@ class Gif2SwfApp:
         self.tree.bind("<Double-1>", self._on_tree_double_click)
         self.tree.bind("<Delete>", lambda _e: self.remove_selected())
         self.tree.bind("<Control-a>", self._select_all_rows)
-        self.root.bind("<Control-o>", lambda _e: self._pick_files())
-        self.root.bind("<Control-O>", lambda _e: self._pick_directory())
-        self.root.bind("<Control-Return>", lambda _e: self.start_conversion())
+        self.root.bind("<Control-o>", lambda _e: self.animation_tab.pick_source() if self._animation_selected() else self._pick_files())
+        self.root.bind("<Control-O>", lambda _e: self.animation_tab.pick_source() if self._animation_selected() else self._pick_directory())
+        self.root.bind("<Control-Return>", lambda _e: self.animation_tab.start_generation() if self._animation_selected() else self.start_conversion())
         self.preview_label.bind("<Button-1>", self._on_preview_click)
         self.preview_well.bind("<Configure>", self._on_preview_well_resize)
-        self.root.bind("<Escape>", lambda _e: self.cancel_conversion())
+        self.root.bind("<Escape>", lambda _e: self.animation_tab.cancel() if self._animation_selected() else self.cancel_conversion())
+        self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self.animation_tab.set_active(self._animation_selected()))
         self.output_dir_var.trace_add("write", lambda *_: self._refresh_planned_outputs())
         self.bg_tolerance_var.trace_add("write", lambda *_: self.bg_tol_label_var.set(str(self.bg_tolerance_var.get())))
         self.bg_softness_var.trace_add("write", lambda *_: self.bg_soft_label_var.set(str(self.bg_softness_var.get())))
         self.remove_bg_var.trace_add("write", lambda *_: self._sync_bg_controls_state())
+
+    def _animation_selected(self) -> bool:
+        return self.notebook.select() == str(self.animation_tab)
 
     def _row_tags(self, idx: int, status_tag: str, *, hovered: bool = False) -> tuple[str, ...]:
         stripe = "hover" if hovered else ("even" if idx % 2 == 0 else "odd")
@@ -750,6 +765,12 @@ class Gif2SwfApp:
         return "break"
 
     def _on_files_dropped(self, paths: list[Path]) -> None:
+        if self._animation_selected():
+            if len(paths) == 1 and paths[0].is_file():
+                self.animation_tab.set_source(paths[0])
+            else:
+                self.animation_tab.status_var.set("Hãy kéo thả một ảnh gốc vào tab Tạo ảnh động.")
+            return
         if self._converting:
             self._set_status_dot(ACCENT_SKY)
             self.status_var.set("Đang chuyển đổi — hãy chờ hoàn tất hoặc nhấn Hủy trước khi thêm tệp")
@@ -1800,6 +1821,7 @@ class Gif2SwfApp:
 
     def shutdown(self) -> None:
         """Clean up timers, worker cancellation, Win32 subclass, and destroy root."""
+        self.animation_tab.shutdown()
         self._cancel_event.set()
         self._preview_gen += 1
         if self._preview_after_id is not None:

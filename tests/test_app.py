@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 import main as cli_main
-from swftools.ui.app import Gif2SwfApp, _resolve_icon_path
-from swftools.ui.icons import ICON_NAMES, load_svg_icon
-from swftools.ui.widgets import (
+from ui.app import Gif2SwfApp, _resolve_icon_path
+from ui.icons import ICON_NAMES, load_svg_icon
+from ui.widgets import (
     FpsStepper,
     RoundedButton,
     RoundedEntry,
@@ -25,12 +25,13 @@ from tests.helpers import write_gif
 
 
 class TestCliAndGuiApp(unittest.TestCase):
-    def test_resolve_icon_path_finds_favicon(self) -> None:
+    def test_resolve_icon_path_finds_icon(self) -> None:
         icon = _resolve_icon_path()
         self.assertIsNotNone(icon)
         assert icon is not None
         self.assertTrue(icon.is_file())
-        self.assertEqual(icon.name, "favicon.ico")
+        self.assertEqual(icon.name, "icon.ico")
+        self.assertEqual(icon.resolve(), Path(__file__).resolve().parents[1] / "icon.ico")
     def test_cli_single_file_and_recursive_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

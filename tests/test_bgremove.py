@@ -1,10 +1,10 @@
-"""Tests for swftools.core.bgremove (pure-Python multi-color bg removal + auto-crop)."""
+"""Tests for core.bgremove (pure-Python multi-color bg removal + auto-crop)."""
 
 from __future__ import annotations
 
 import unittest
 
-from swftools.core.bgremove import (
+from core.bgremove import (
     BgRemoveConfig,
     compute_content_bbox,
     compute_target_size,

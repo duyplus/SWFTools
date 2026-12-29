@@ -1,4 +1,4 @@
-"""Tests for swftools.ui.win32."""
+"""Tests for ui.win32."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import os
 import tkinter as tk
 import unittest
 
-from swftools.ui.win32 import (
+from ui.win32 import (
     WindowsFileDropTarget,
     apply_dark_titlebar,
     enable_dpi_awareness,

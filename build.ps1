@@ -32,13 +32,18 @@ function Remove-BuildArtifacts {
 }
 
 try {
-    $icon = Join-Path $PSScriptRoot "favicon.ico"
+    $icon = Join-Path $PSScriptRoot "icon.ico"
     if (-not (Test-Path $icon)) {
         Write-Error "Icon file not found: $icon"
         exit 1
     }
 
     Write-Host "Running unit tests..."
+    python -c "import PIL"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Pillow is required. Run: python -m pip install -r requirements.txt"
+        exit 1
+    }
     python -m unittest discover -s tests -v
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
@@ -58,8 +63,9 @@ try {
             --enable-plugin=tk-inter `
             --windows-console-mode=disable `
             --windows-icon-from-ico="$icon" `
-            --include-data-files="$icon=favicon.ico" `
-            --include-package=swftools `
+            --include-data-files="$icon=icon.ico" `
+            --include-package=core `
+            --include-package=ui `
             --assume-yes-for-downloads `
             --remove-output `
             --output-dir=dist `

@@ -5,7 +5,7 @@ cd /d "%~dp0"
 set "BUNDLER=%~1"
 if "%BUNDLER%"=="" set "BUNDLER=nuitka"
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build_exe.ps1" -Bundler "%BUNDLER%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" -Bundler "%BUNDLER%"
 set "EXIT_CODE=%ERRORLEVEL%"
 
 if %EXIT_CODE% EQU 0 (
