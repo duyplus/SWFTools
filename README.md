@@ -2,15 +2,22 @@
 
 Công cụ Windows gồm 2 chức năng chính: **Tạo ảnh động từ ảnh tĩnh** (tab mặc định) và **Chuyển đổi GIF → SWF v10 (`CWS`, AS3, RGBA lossless)**, kèm CLI. Chạy hoàn toàn cục bộ (chỉ dùng `Pillow` + Python stdlib + `tkinter`/Tcl-Tk 9.0).
 
-![Release Date](https://img.shields.io/github/release-date/duyplus/SWFTools?style=flat-square)
-[![Release](https://img.shields.io/github/v/release/duyplus/SWFTools?style=flat-square)](https://github.com/duyplus/SWFTools/releases)
-![Downloads](https://img.shields.io/github/downloads/duyplus/SWFTools/total?style=flat-square)
+<p>
+  <img alt="Release Date" src="https://img.shields.io/github/release-date/duyplus/SWFTools?style=flat-square">
+  <a href="https://github.com/duyplus/SWFTools/releases"><img alt="Release" src="https://img.shields.io/github/v/release/duyplus/SWFTools?style=flat-square"></a>
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/duyplus/SWFTools/total?style=flat-square">
+  <a href="https://github.com/duyplus/SWFTools/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/duyplus/SWFTools?style=flat-square"></a>
+</p>
 
 ## Tính năng chính
 
-- **Tạo ảnh động (Tab 1):** Nhận PNG/WebP/GIF/JPEG/BMP, tạo vòng lặp 24 frame / 1 giây với **60 hiệu ứng** (chia 6 trang, kết hợp tự do), chọn màu nhanh SVG + bảng màu tùy chỉnh, tùy chọn xóa nền từ viền, xem trước/tạm dừng, xuất **SWF** (alpha mềm) hoặc **GIF** (trong suốt 1-bit).
+- **Tạo ảnh động (Tab 1):** Nhận PNG/WebP/GIF/JPEG/BMP, tạo vòng lặp **24 frame / 1 giây** trên nền trong suốt:
+  - **60 hiệu ứng** (6 trang, kết hợp tự do) + **hover xem trước động** trực tiếp khi rê chuột (tự cache, khung ôm sát ảnh).
+  - **8 hiệu ứng Chuyển động & biến dạng:** Lơ lửng, Nhịp thở, Lắc lư, Rung nhẹ, Đàn hồi, Gợn sóng, Nảy nhịp, Nghiêng trượt.
+  - Chọn màu nhanh SVG + bảng màu tùy chỉnh, công tắc **Xóa nền đồng nhất từ viền** và **Căn giữa** (tự đặt trọng tâm vùng nội dung vào giữa khung).
+  - Xem trước/tạm dừng trực tiếp, xuất **SWF** (alpha mềm) hoặc **GIF** (trong suốt 1-bit).
 - **GIF → SWF (Tab 2):** Chuyển đổi hàng loạt có kéo thả Windows Explorer (hỗ trợ tên tiếng Việt), xóa nền đa màu (chấm màu trung vị 3×3 trực tiếp trên ảnh xem trước), cắt viền, đổi kích thước, so sánh **Xem gốc / Kết quả** và hủy tác vụ nền.
-- **Giao diện tối hiện đại:** HiDPI, icon SVG mượt.
+- **Giao diện hiện đại:** Nền tối OLED, hỗ trợ HiDPI, icon SVG sắc nét, thanh tiêu đề theo mặc định Windows và popup **Thông tin** khi nhấn logo.
 
 ## Cài đặt & Chạy
 
@@ -40,7 +47,7 @@ Cài 1 trong 2 công cụ:
 - **Nuitka (mặc định):** `python -m pip install --upgrade nuitka zstandard`
 - **PyInstaller:** `python -m pip install pyinstaller`
 
-Chạy `build.bat` (hoặc `build.bat nuitka` / `build.bat pyinstaller`). Script tự chạy `unittest`, xuất `SWFTools.exe` tại thư mục gốc và dọn sạch file build tạm.
+Chạy `build.bat` (hoặc `build.bat nuitka` / `build.bat pyinstaller`). Script kiểm tra Pillow, xuất `SWFTools.exe` tại thư mục gốc và dọn sạch file build tạm.
 
 ## Kiểm thử & Cấu trúc
 
@@ -51,7 +58,7 @@ python -m unittest discover -s tests -v
 ```text
 SWFTools/
 ├── main.py                  # Điểm vào GUI / CLI
-├── build.bat / build.ps1    # Test, đóng gói .exe và dọn rác build
+├── build.bat / build.ps1    # Đóng gói .exe và dọn rác build
 ├── core/                    # gif2swf.py, bgremove.py, animation.py
 ├── interface/               # app.py, animation.py, widgets.py, preview.py, icons.py, win32.py
 └── tests/                   # Bộ kiểm thử unittest

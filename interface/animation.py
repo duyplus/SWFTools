@@ -10,7 +10,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 
 from PIL import Image, ImageDraw
 
-from core.animation import EXTRA_EFFECTS, generate_animation, load_still_image, save_animation
+from core.animation import EXTRA_EFFECTS, MOTION_EFFECTS, generate_animation, load_still_image, save_animation
 from core.bgremove import parse_hex_color
 from interface.icons import load_svg_icon
 from interface.preview import build_preview_frames
@@ -76,7 +76,10 @@ class AnimationTab(tk.Frame):
         self.shimmer_var = tk.BooleanVar(self, value=True)
         self.particles_var = tk.BooleanVar(self, value=True)
         self.extra_effect_vars = {name: tk.BooleanVar(self, value=False) for name, _ in EXTRA_EFFECTS}
+        self.motion_effect_vars = {name: tk.BooleanVar(self, value=False) for name, _ in MOTION_EFFECTS}
+        self._motion_options: list[ToggleSwitch] = []
         self.remove_bg_var = tk.BooleanVar(self, value=False)
+        self.center_var = tk.BooleanVar(self, value=False)
         self._color_presets = (
             "#FFAA2D", "#FF4D4D", "#FF66B2", "#A855F7",
             "#38BDF8", "#22D3EE", "#4ADE80", "#F8FAFC",
@@ -187,9 +190,13 @@ class AnimationTab(tk.Frame):
         self.effect_notebook.enable_traversal()
         self._refresh_fx_tabs()
 
-        remove_bg = ToggleSwitch(controls, "Xóa nền đồng nhất từ viền", self.remove_bg_var, bg_surface=BG_CARD)
-        remove_bg.pack(anchor="w", pady=(12, 8))
+        opt_row = tk.Frame(controls, bg=BG_CARD)
+        opt_row.pack(fill="x", pady=(12, 8))
+        remove_bg = ToggleSwitch(opt_row, "Xóa nền đồng nhất từ viền", self.remove_bg_var, bg_surface=BG_CARD)
+        remove_bg.pack(side="left")
         self._options.append(remove_bg)
+        self.btn_center = ToggleSwitch(opt_row, "Căn giữa", self.center_var, bg_surface=BG_CARD)
+        self.btn_center.pack(side="right")
 
         tk.Label(controls, text="MÀU HIỆU ỨNG", bg=BG_CARD, fg=TEXT_MUTED,
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(0, 5))
@@ -239,9 +246,24 @@ class AnimationTab(tk.Frame):
         self.btn_color.pack(side="right")
         self._refresh_color_picker()
 
-        tk.Label(controls, text="PNG/WebP trong suốt · GIF lấy khung đầu.\nTự cắt vùng trống và chừa lề hiệu ứng.",
-                 bg=BG_CARD, fg=TEXT_MUTED, font=("Segoe UI", 8),
-                 wraplength=320, justify="left").pack(anchor="w", pady=(2, 0))
+        tk.Label(controls, text="CHUYỂN ĐỘNG & BIẾN DẠNG", bg=BG_CARD, fg=TEXT_MUTED,
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(6, 5))
+        motion_grid = tk.Frame(
+            controls,
+            bg=BG_WELL,
+            padx=12,
+            pady=6,
+            highlightthickness=1,
+            highlightbackground=BORDER,
+        )
+        motion_grid.pack(fill="x", pady=(0, 6))
+        motion_grid.grid_columnconfigure(0, weight=1, uniform="fx")
+        motion_grid.grid_columnconfigure(1, weight=1, uniform="fx")
+        for idx, (m_name, m_label) in enumerate(MOTION_EFFECTS):
+            toggle = ToggleSwitch(motion_grid, m_label, self.motion_effect_vars[m_name], bg_surface=BG_WELL)
+            toggle.grid(row=idx // 2, column=idx % 2, sticky="w", pady=3, padx=(0, 8))
+            self._bind_effect_hover(toggle, f"__motion__:{m_name}", m_label)
+            self._motion_options.append(toggle)
 
         preview = tk.Frame(self, bg=BG_CARD, padx=16, pady=14, highlightthickness=1, highlightbackground=BORDER)
         preview.grid(row=0, column=1, sticky="nsew")
@@ -294,7 +316,8 @@ class AnimationTab(tk.Frame):
         tk.Label(footer, text="Nền caro chỉ để xem trước · SWF giữ alpha mềm, GIF hỗ trợ trong suốt 1-bit",
                  bg=BG_ROOT, fg=TEXT_MUTED, font=("Segoe UI", 8)).grid(row=0, column=2, sticky="e", padx=(12, 0))
         for variable in (self.color_var, self.glow_var, self.shimmer_var, self.particles_var,
-                         *self.extra_effect_vars.values(), self.remove_bg_var):
+                         *self.extra_effect_vars.values(), *self.motion_effect_vars.values(),
+                         self.remove_bg_var, self.center_var):
             variable.trace_add("write", self._invalidate)
         self._sync_controls()
 
@@ -425,18 +448,21 @@ class AnimationTab(tk.Frame):
             color = parse_hex_color(self.color_var.get())
             options = dict(glow=self.glow_var.get(), shimmer=self.shimmer_var.get(), particles=self.particles_var.get())
             extra_effects = tuple(name for name, variable in self.extra_effect_vars.items() if variable.get())
-            if not any(options.values()) and not extra_effects:
+            motion_effects = tuple(name for name, variable in self.motion_effect_vars.items() if variable.get())
+            if not any(options.values()) and not extra_effects and not motion_effects:
                 raise ValueError("Vui lòng bật ít nhất một hiệu ứng.")
         except ValueError as exc:
             messagebox.showerror("Tạo ảnh động", str(exc), parent=self.winfo_toplevel())
             return False
         self._invalidate()
-        source, remove_bg = self.source, self.remove_bg_var.get()
+        source, remove_bg, center_content = self.source, self.remove_bg_var.get(), self.center_var.get()
 
         def generate() -> tuple:
             image = load_still_image(source, remove_bg=remove_bg)
             width, height, frames = generate_animation(
-                image, color=color, **options, extra_effects=extra_effects, cancel_check=self._cancel.is_set,
+                image, color=color, **options, extra_effects=extra_effects,
+                motion_effects=motion_effects, center_content=center_content,
+                cancel_check=self._cancel.is_set,
             )
             encoded = build_preview_frames(width, height, frames, max_w=480, max_h=320)
             if self._cancel.is_set():
@@ -530,7 +556,7 @@ class AnimationTab(tk.Frame):
 
     def _sync_controls(self) -> None:
         state = "disabled" if self._busy else "normal"
-        for widget in (self.btn_pick, self.btn_color, *self._options):
+        for widget in (self.btn_pick, self.btn_color, self.btn_center, *self._options, *self._motion_options):
             widget.configure(state=state)
         self.btn_generate.configure(state="normal" if self.source and not self._busy else "disabled")
         self.btn_cancel.configure(state="normal" if self._busy else "disabled")
@@ -721,12 +747,14 @@ class AnimationTab(tk.Frame):
         if self._hover_win is not None and self._hover_win.winfo_exists():
             self._hover_win.withdraw()
 
+        is_motion = effect_key.startswith("__motion__:")
         kwargs = dict(
             color=color_rgb,
             glow=(effect_key == "__glow__"),
             shimmer=(effect_key == "__shimmer__"),
             particles=(effect_key == "__particles__"),
             extra_effects=() if effect_key.startswith("__") else (effect_key,),
+            motion_effects=(effect_key.split(":", 1)[1],) if is_motion else (),
             frame_count=12,
             fps=12,
         )

@@ -75,6 +75,92 @@ EXTRA_EFFECTS = (
     ("sparkle_ring", "Vòng sao xoay"),
 )
 
+MOTION_EFFECTS = (
+    ("float", "Lơ lửng"),
+    ("pulse", "Nhịp thở"),
+    ("sway", "Lắc lư"),
+    ("shake", "Rung nhẹ"),
+    ("squash", "Đàn hồi"),
+    ("wave", "Gợn sóng"),
+    ("bounce", "Nảy nhịp"),
+    ("tilt", "Nghiêng trượt"),
+)
+
+
+def _apply_motion_effects(
+    frame: Image.Image, phase: float, selected_motion: set[str], pad: int,
+) -> Image.Image:
+    """Apply periodic motion and deformation transforms around the frame center."""
+    if not selected_motion:
+        return frame
+    width, height = frame.size
+    angle = phase * math.tau
+    scale_x = 1.0
+    scale_y = 1.0
+    rotate_deg = 0.0
+    dx = 0.0
+    dy = 0.0
+
+    if "float" in selected_motion:
+        dy += math.sin(angle) * max(2.0, min(pad * 0.42, height * 0.055))
+    if "pulse" in selected_motion:
+        scale = 1.0 + 0.048 * math.sin(angle)
+        scale_x *= scale
+        scale_y *= scale
+    if "sway" in selected_motion:
+        rotate_deg += math.sin(angle) * 3.2
+    if "shake" in selected_motion:
+        amp = max(1.5, min(pad * 0.22, width * 0.02))
+        dx += math.sin(angle * 4.0) * amp
+        dy += math.cos(angle * 3.0) * amp * 0.55
+    if "squash" in selected_motion:
+        stretch = 0.06 * math.sin(angle * 2.0)
+        scale_x *= 1.0 + stretch
+        scale_y *= 1.0 - stretch
+    if "bounce" in selected_motion:
+        hop = abs(math.sin(angle))
+        dy -= hop * max(3.0, min(pad * 0.55, height * 0.075))
+        impact = max(0.0, 1.0 - hop * 3.0)
+        scale_x *= 1.0 + 0.045 * impact
+        scale_y *= 1.0 - 0.045 * impact
+
+    out = frame
+    if "tilt" in selected_motion:
+        skew = math.sin(angle) * 0.075
+        out = out.transform(
+            (width, height),
+            Image.Transform.AFFINE,
+            (1.0, skew, -skew * height / 2.0, 0.0, 1.0, 0.0),
+            resample=Image.Resampling.BICUBIC,
+        )
+    if "wave" in selected_motion:
+        amp_w = max(1.5, min(pad * 0.24, width * 0.025))
+        waved = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        step = 2
+        for y in range(0, height, step):
+            shift = round(math.sin(angle + y * 0.085) * amp_w)
+            band = out.crop((0, y, width, min(height, y + step)))
+            waved.paste(band, (shift, y))
+        out = waved
+
+    if scale_x != 1.0 or scale_y != 1.0:
+        nw = max(1, round(width * scale_x))
+        nh = max(1, round(height * scale_y))
+        scaled = out.resize((nw, nh), Image.Resampling.BICUBIC)
+        canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        canvas.paste(scaled, ((width - nw) // 2, (height - nh) // 2))
+        out = canvas
+
+    if rotate_deg != 0.0:
+        out = out.rotate(rotate_deg, resample=Image.Resampling.BICUBIC, expand=False)
+
+    if dx != 0.0 or dy != 0.0:
+        shifted = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        shifted.paste(out, (round(dx), round(dy)))
+        out = shifted
+
+    return out
+
 
 # Keep this render group separate to bound compiler optimization time.
 def _draw_ornament_effects(
@@ -966,6 +1052,8 @@ def generate_animation(
     shimmer: bool = True,
     particles: bool = True,
     extra_effects: tuple[str, ...] = (),
+    motion_effects: tuple[str, ...] = (),
+    center_content: bool = False,
     frame_count: int = 24,
     fps: int = 24,
     cancel_check: Callable[[], bool] | None = None,
@@ -978,7 +1066,10 @@ def generate_animation(
     selected = set(extra_effects)
     if selected.difference(name for name, _ in EXTRA_EFFECTS):
         raise ValueError("Tên hiệu ứng không hợp lệ.")
-    if not (glow or shimmer or particles or selected):
+    selected_motion = set(motion_effects)
+    if selected_motion.difference(name for name, _ in MOTION_EFFECTS):
+        raise ValueError("Tên hiệu ứng chuyển động không hợp lệ.")
+    if not (glow or shimmer or particles or selected or selected_motion):
         raise ValueError("Vui lòng bật ít nhất một hiệu ứng.")
     image = image.convert("RGBA")
     alpha = image.getchannel("A")
@@ -987,13 +1078,26 @@ def generate_animation(
         raise ValueError("Ảnh phải có nội dung và nền trong suốt.")
     image = image.crop(box)
     pad = max(12, min(48, round(max(image.size) * 0.12)))
-    if selected:
+    if selected or selected_motion:
         pad = max(20, pad)
     width, height = image.width + pad * 2, image.height + pad * 2
+    offset_x, offset_y = pad, pad
+    if center_content:
+        solid = image.getchannel("A").point(lambda a: 255 if a > 128 else 0)
+        solid_box = solid.getbbox()
+        if solid_box is not None:
+            sx = (solid_box[0] + solid_box[2]) / 2
+            sy = (solid_box[1] + solid_box[3]) / 2
+            need_w = max(sx, image.width - sx) * 2
+            need_h = max(sy, image.height - sy) * 2
+            width = max(width, round(need_w) + pad * 2)
+            height = max(height, round(need_h) + pad * 2)
+            offset_x = round(width / 2 - sx)
+            offset_y = round(height / 2 - sy)
     if width * height * frame_count > 24_000_000:
         raise ValueError("Ảnh quá lớn để tạo hiệu ứng. Hãy giảm kích thước ảnh gốc.")
     base = Image.new("RGBA", (width, height))
-    base.paste(image, (pad, pad))
+    base.paste(image, (offset_x, offset_y))
     alpha = base.getchannel("A")
     fire_anchors = []
     if "fire" in selected:
@@ -1051,6 +1155,8 @@ def generate_animation(
             shine.putalpha(mask)
             frame = Image.alpha_composite(frame, shine)
             frame.putalpha(frame_alpha)
+        if selected_motion:
+            frame = _apply_motion_effects(frame, phase, selected_motion, pad)
         frames.append((frame.tobytes(), 1 / fps))
     return width, height, frames
 

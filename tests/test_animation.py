@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from core.animation import EXTRA_EFFECTS, generate_animation, load_still_image, save_animation
+from core.animation import EXTRA_EFFECTS, MOTION_EFFECTS, generate_animation, load_still_image, save_animation
 from tests.helpers import parse_swf_tags
 
 
@@ -248,6 +248,26 @@ class TestAnimation(unittest.TestCase):
             self.assertEqual(list(Path(tmp).glob(".swftools-*")), [])
             with self.assertRaises(ValueError):
                 save_animation(Path(tmp) / "bad.png", width, height, frames)
+
+    def test_motion_effects_animate_independently_and_keep_alpha(self) -> None:
+        source = make_title()
+        for name, _ in MOTION_EFFECTS:
+            with self.subTest(motion=name):
+                w, h, frames = generate_animation(
+                    source,
+                    glow=False,
+                    shimmer=False,
+                    particles=False,
+                    motion_effects=(name,),
+                    frame_count=12,
+                    fps=12,
+                )
+                self.assertEqual(len(frames), 12)
+                self.assertGreater(len({rgba for rgba, _ in frames}), 1)
+                self.assertEqual(frames[0][0][3], 0)
+                self.assertTrue(any(rgba[3::4] != frames[0][0][3::4] for rgba, _ in frames[1:]))
+        with self.assertRaises(ValueError):
+            generate_animation(source, glow=False, shimmer=False, particles=False, motion_effects=("unknown",))
             with self.assertRaises(ValueError):
                 save_animation(path, width, height, [(b"bad", 1)])
             self.assertEqual(path.read_bytes(), b"original")

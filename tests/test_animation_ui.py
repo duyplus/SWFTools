@@ -151,8 +151,9 @@ class TestAnimationTab(unittest.TestCase):
             self.tab.effect_notebook.select(page)
             self.root.update()
             visible_effects = self.tab._options[index * 10:(index + 1) * 10]
-            for widget in (*visible_effects, self.tab._options[-1], self.tab.btn_generate,
-                           self.tab.btn_cancel, self.tab.btn_export_gif, self.tab.btn_export_swf):
+            for widget in (*visible_effects, *self.tab._motion_options, self.tab._options[-1],
+                           self.tab.btn_generate, self.tab.btn_cancel,
+                           self.tab.btn_export_gif, self.tab.btn_export_swf):
                 with self.subTest(page=index, widget=str(widget)):
                     self.assertTrue(widget.winfo_ismapped())
                     self.assertGreaterEqual(widget.winfo_height(), widget.winfo_reqheight())
