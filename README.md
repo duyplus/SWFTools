@@ -64,6 +64,10 @@ SWFTools/
 └── tests/                   # Bộ kiểm thử unittest
 ```
 
+## Changelog
+
+Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
+
 ## Giấy phép
 
 Dự án được phát hành theo giấy phép **[MIT License](https://github.com/duyplus/SWFTools/blob/main/LICENSE)**.
