@@ -7,8 +7,8 @@ import tkinter as tk
 import tkinter.font as tkfont
 from typing import Callable, Sequence
 
-from ui.icons import load_svg_icon
-from ui.preview import encode_png_rgb
+from interface.icons import load_svg_icon
+from interface.preview import encode_png_rgb
 
 BG_ROOT = "#090E1A"
 BG_CARD = "#111827"
@@ -19,7 +19,7 @@ BG_ROW_HOVER = "#16243D"
 BG_ROW_SELECT = "#1D3557"
 
 BORDER = "#1F2937"
-BORDER_LIGHT = "#334155"
+BORDER_LIGHT = "#263349"
 BORDER_FOCUS = "#38BDF8"
 
 TEXT = "#F8FAFC"
@@ -168,6 +168,7 @@ class RoundedButton(tk.Canvas):
         )
         self._redraw()
 
+        self.bind("<Configure>", lambda _e: self._redraw())
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
         self.bind("<ButtonPress-1>", self._on_press)
@@ -235,12 +236,13 @@ class RoundedButton(tk.Canvas):
         txt_w = self._tk_font.measure(self._text)
         if self._icon:
             icon_size = 15 if h >= 32 else 13
-            gap = 7
+            gap = 7 if self._text else 0
             total_w = icon_size + gap + txt_w
             start_x = (w - total_w) / 2.0
             self._icon_photo = load_svg_icon(self, self._icon, icon_size, fg)
             self.create_image(start_x + icon_size / 2.0, cy, image=self._icon_photo, anchor="center")
-            self.create_text(start_x + icon_size + gap, cy, text=self._text, anchor="w", fill=fg, font=self._font)
+            if self._text:
+                self.create_text(start_x + icon_size + gap, cy, text=self._text, anchor="w", fill=fg, font=self._font)
         else:
             self.create_text(w / 2.0, cy, text=self._text, anchor="center", fill=fg, font=self._font)
 
@@ -389,6 +391,40 @@ def _render_toggle_png(
     return encode_png_rgb(bytes(rgb), w, h)
 
 
+def _get_toggle_photos(
+    master: tk.Misc,
+    surface: str,
+) -> tuple[list[tk.PhotoImage], list[tk.PhotoImage]]:
+    top = master.winfo_toplevel()
+    cache: dict[str, tuple[list[tk.PhotoImage], list[tk.PhotoImage]]] | None = getattr(
+        top, "_toggle_photo_cache", None
+    )
+    if cache is None:
+        cache = {}
+        setattr(top, "_toggle_photo_cache", cache)
+    pair = cache.get(surface)
+    if pair is None:
+        enabled = [
+            tk.PhotoImage(
+                master=top,
+                data=_render_toggle_png(i / 6.0, surface, "#263244", ACCENT_RUN, TEXT),
+                format="png",
+            )
+            for i in range(7)
+        ]
+        disabled = [
+            tk.PhotoImage(
+                master=top,
+                data=_render_toggle_png(i / 6.0, surface, "#1A2230", "#166534", TEXT_MUTED),
+                format="png",
+            )
+            for i in range(7)
+        ]
+        pair = (enabled, disabled)
+        cache[surface] = pair
+    return pair
+
+
 class ToggleSwitch(tk.Frame):
     """Animated anti-aliased pill toggle switch paired with a clickable label."""
 
@@ -413,22 +449,7 @@ class ToggleSwitch(tk.Frame):
         self._step_idx = 6 if self._var.get() else 0
         self._anim_id: str | None = None
 
-        self._photos_enabled = [
-            tk.PhotoImage(
-                master=self,
-                data=_render_toggle_png(i / 6.0, surface, "#263244", ACCENT_RUN, TEXT),
-                format="png",
-            )
-            for i in range(7)
-        ]
-        self._photos_disabled = [
-            tk.PhotoImage(
-                master=self,
-                data=_render_toggle_png(i / 6.0, surface, "#1A2230", "#166534", TEXT_MUTED),
-                format="png",
-            )
-            for i in range(7)
-        ]
+        self._photos_enabled, self._photos_disabled = _get_toggle_photos(self, surface)
 
         self._canvas = tk.Canvas(self, width=40, height=22, bg=surface, highlightthickness=0, bd=0)
         self._canvas.pack(side="left")
@@ -701,136 +722,6 @@ class SmoothProgressBar(tk.Canvas):
             except tk.TclError:
                 pass
             self._anim_id = None
-
-
-class DropZone(tk.Canvas):
-    """Dashed rounded drop zone with upload icon, hover tint, and drop flash."""
-
-    def __init__(
-        self,
-        parent: tk.Misc,
-        *,
-        on_click_area: Callable[[], None],
-        on_pick_files: Callable[[], None],
-        on_pick_dir: Callable[[], None],
-    ) -> None:
-        super().__init__(parent, height=92, bg=BG_ROOT, highlightthickness=0, bd=0, cursor="hand2")
-        self._on_click_area = on_click_area
-        self._hovered = False
-        self._flash_active = False
-        self._flash_id: str | None = None
-        self._upload_photo: tk.PhotoImage | None = None
-
-        self._btns_frame = tk.Frame(self, bg=BG_CARD)
-        self.btn_add_files = RoundedButton(
-            self._btns_frame,
-            "Chọn file GIF",
-            on_pick_files,
-            variant="sky",
-            icon="file",
-            height=36,
-            bg_surface=BG_CARD,
-        )
-        self.btn_add_files.pack(side="left", padx=(0, 8))
-        self.btn_add_dir = RoundedButton(
-            self._btns_frame,
-            "Chọn thư mục",
-            on_pick_dir,
-            variant="secondary",
-            icon="folder",
-            height=36,
-            bg_surface=BG_CARD,
-        )
-        self.btn_add_dir.pack(side="left")
-        self._btns_win = self.create_window(0, 0, window=self._btns_frame, anchor="e")
-
-        self.bind("<Configure>", lambda _e: self._draw())
-        self.bind("<Enter>", self._on_enter)
-        self.bind("<Leave>", self._on_leave)
-        self.bind("<Button-1>", self._on_click)
-        self.bind("<Destroy>", self._on_destroy)
-
-    def _on_enter(self, _e=None) -> None:
-        self._hovered = True
-        self._draw()
-
-    def _on_leave(self, _e=None) -> None:
-        self._hovered = False
-        self._draw()
-
-    def _on_click(self, _e=None) -> None:
-        self._on_click_area()
-
-    def flash_drop(self) -> None:
-        if self._flash_id is not None:
-            self.after_cancel(self._flash_id)
-        self._flash_active = True
-        self._draw()
-        self._flash_id = self.after(550, self._end_flash)
-
-    def _end_flash(self) -> None:
-        self._flash_id = None
-        self._flash_active = False
-        self._draw()
-
-    def _draw(self) -> None:
-        self.delete("chrome")
-        w = max(400, self.winfo_width())
-        h = max(84, self.winfo_height())
-
-        if self._flash_active:
-            fill = "#0D2B3E"
-            outline = ACCENT_RUN
-            dash = None
-        elif self._hovered:
-            fill = "#141F33"
-            outline = ACCENT_SKY
-            dash = (6, 4)
-        else:
-            fill = BG_CARD
-            outline = BORDER_LIGHT
-            dash = (6, 4)
-
-        self._btns_frame.configure(bg=fill)
-        self.btn_add_files.configure(bg=fill)
-        self.btn_add_dir.configure(bg=fill)
-
-        draw_rounded_rect(self, 1, 1, w - 2, h - 2, 12, fill=fill, outline=outline, width=1.4, dash=dash, tags="chrome")
-
-        cy = h / 2.0
-        # Upload icon circle badge
-        cx = 42
-        self.create_oval(cx - 20, cy - 20, cx + 20, cy + 20, fill=ACCENT_SKY_SOFT, outline="#1E4976", width=1, tags="chrome")
-        self._upload_photo = load_svg_icon(self, "upload", 20, ACCENT_SKY)
-        self.create_image(cx, cy, image=self._upload_photo, anchor="center", tags="chrome")
-
-        self.create_text(
-            76,
-            cy - 10,
-            text="Kéo & thả file .gif hoặc thư mục trực tiếp vào đây",
-            anchor="w",
-            fill=TEXT,
-            font=("Segoe UI", 10, "bold"),
-            tags="chrome",
-        )
-        self.create_text(
-            76,
-            cy + 12,
-            text="Hỗ trợ ảnh tĩnh/động, giữ nguyên kênh alpha trong suốt và tên tiếng Việt",
-            anchor="w",
-            fill=TEXT_MUTED,
-            font=("Segoe UI", 9),
-            tags="chrome",
-        )
-        self.coords(self._btns_win, w - 18, cy)
-
-    def _on_destroy(self, _e=None) -> None:
-        if self._flash_id is not None:
-            try:
-                self.after_cancel(self._flash_id)
-            except tk.TclError:
-                pass
-            self._flash_id = None
 
 
 class RoundedEntry(tk.Frame):

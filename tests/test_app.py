@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 import main as cli_main
-from ui.app import Gif2SwfApp, _resolve_icon_path
-from ui.icons import ICON_NAMES, load_svg_icon
-from ui.widgets import (
+from interface.app import Gif2SwfApp, _resolve_icon_path
+from interface.icons import ICON_NAMES, load_svg_icon
+from interface.widgets import (
     FpsStepper,
     RoundedButton,
     RoundedEntry,

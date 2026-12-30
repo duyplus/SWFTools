@@ -189,13 +189,13 @@ class TestAnimation(unittest.TestCase):
             self.assertEqual(rgba[3], 0)
             self.assertTrue(any(0 < alpha < 255 for alpha in rgba[3::4]))
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "effects.png"
+            path = Path(tmp) / "effects.gif"
             save_animation(path, width, height, frames)
             with Image.open(path) as animation:
                 self.assertEqual(animation.n_frames, 24)
                 for index in (0, 12, 23):
                     animation.seek(index)
-                    self.assertEqual(animation.convert("RGBA").tobytes(), frames[index][0])
+                    self.assertEqual(animation.convert("RGBA").getpixel((0, 0))[3], 0)
             path = Path(tmp) / "effects.swf"
             save_animation(path, width, height, frames)
             parsed = parse_swf_tags(path.read_bytes())
@@ -203,18 +203,23 @@ class TestAnimation(unittest.TestCase):
             bitmap = next(payload for tag, payload in parsed["tags"] if tag == 36)
             self.assertEqual(zlib.decompress(bitmap[7:])[0::4], frames[0][0][3::4])
 
-    def test_apng_round_trip_and_swf_keep_animation_and_alpha(self) -> None:
+    def test_gif_round_trip_and_swf_keep_animation_and_alpha(self) -> None:
         width, height, frames = generate_animation(make_title())
         with tempfile.TemporaryDirectory() as tmp:
-            for suffix in (".png", ".apng"):
-                path = Path(tmp) / f"animation{suffix}"
-                save_animation(path, width, height, frames)
-                with Image.open(path) as animation:
-                    self.assertEqual(animation.n_frames, 24)
-                    self.assertEqual(animation.info["loop"], 0)
-                    for index in (0, 8, 23):
-                        animation.seek(index)
-                        self.assertEqual(animation.convert("RGBA").tobytes(), frames[index][0])
+            path = Path(tmp) / "animation.gif"
+            save_animation(path, width, height, frames)
+            with Image.open(path) as animation:
+                self.assertGreater(animation.n_frames, 1)
+                self.assertLessEqual(animation.n_frames, 24)
+                self.assertEqual(animation.info["loop"], 0)
+                total_ms = 0
+                for index in range(animation.n_frames):
+                    animation.seek(index)
+                    total_ms += animation.info.get("duration", 0)
+                    if index in (0, animation.n_frames // 2, animation.n_frames - 1):
+                        self.assertEqual(animation.convert("RGBA").getpixel((0, 0))[3], 0)
+                self.assertGreaterEqual(total_ms, 900)
+                self.assertLessEqual(total_ms, 1050)
             path = Path(tmp) / "animation.swf"
             save_animation(path, width, height, frames)
             parsed = parse_swf_tags(path.read_bytes())
@@ -227,7 +232,7 @@ class TestAnimation(unittest.TestCase):
             generate_animation(make_title(), cancel_check=lambda: True)
         width, height, frames = generate_animation(make_title())
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "existing.png"
+            path = Path(tmp) / "existing.gif"
             path.write_bytes(b"original")
             calls = 0
 
@@ -241,7 +246,7 @@ class TestAnimation(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b"original")
             self.assertEqual(list(Path(tmp).glob(".swftools-*")), [])
             with self.assertRaises(ValueError):
-                save_animation(Path(tmp) / "bad.gif", width, height, frames)
+                save_animation(Path(tmp) / "bad.png", width, height, frames)
             with self.assertRaises(ValueError):
                 save_animation(path, width, height, [(b"bad", 1)])
             self.assertEqual(path.read_bytes(), b"original")

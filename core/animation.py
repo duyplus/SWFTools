@@ -911,25 +911,40 @@ def save_animation(
     path: Path, width: int, height: int, frames: list[tuple[bytes, float]],
     *, cancel_check: Callable[[], bool] | None = None,
 ) -> None:
-    """Write SWF or animated PNG atomically, preserving soft alpha."""
+    """Write SWF or animated GIF atomically, keeping transparent background."""
     if not frames or width <= 0 or height <= 0:
         raise ValueError("Chưa có khung hình hợp lệ để xuất.")
     if any(len(rgba) != width * height * 4 or not math.isfinite(delay) or delay <= 0 for rgba, delay in frames):
         raise ValueError("Dữ liệu khung hình hoặc thời lượng không hợp lệ.")
     if cancel_check is not None and cancel_check():
         raise InterruptedError("Đã hủy xuất ảnh động.")
-    if path.suffix.lower() == ".swf":
+    suffix = path.suffix.lower()
+    if suffix == ".swf":
         data = build_swf(width, height, frames, fps=24)
-    elif path.suffix.lower() in {".png", ".apng"}:
-        images = [Image.frombytes("RGBA", (width, height), rgba) for rgba, _ in frames]
+    elif suffix == ".gif":
+        gif_frames: list[Image.Image] = []
+        for rgba, _ in frames:
+            if cancel_check is not None and cancel_check():
+                raise InterruptedError("Đã hủy xuất ảnh động.")
+            img = Image.frombytes("RGBA", (width, height), rgba)
+            alpha = img.getchannel("A")
+            pal = img.convert("RGB").quantize(colors=255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+            palette = pal.getpalette() or []
+            if len(palette) < 768:
+                palette.extend([0] * (768 - len(palette)))
+            pal.putpalette(palette[:768])
+            transparent_mask = alpha.point(lambda a: 255 if a < 128 else 0)
+            pal.paste(255, mask=transparent_mask)
+            gif_frames.append(pal)
         output = io.BytesIO()
-        images[0].save(
-            output, format="PNG", save_all=True, append_images=images[1:],
-            duration=[delay * 1000 for _, delay in frames], loop=0, disposal=0, blend=0,
+        gif_frames[0].save(
+            output, format="GIF", save_all=True, append_images=gif_frames[1:],
+            duration=[max(20, int(round(delay * 100)) * 10) for _, delay in frames],
+            loop=0, disposal=2, transparency=255, optimize=False,
         )
         data = output.getvalue()
     else:
-        raise ValueError("Chỉ xuất SWF hoặc PNG động (.png/.apng).")
+        raise ValueError("Chỉ xuất SWF hoặc GIF (.gif).")
     if cancel_check is not None and cancel_check():
         raise InterruptedError("Đã hủy xuất ảnh động.")
     temp_path = None

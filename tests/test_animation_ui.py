@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from ui.app import Gif2SwfApp
+from interface.app import Gif2SwfApp
 from tests.test_animation import make_title
 
 
@@ -34,8 +34,7 @@ class TestAnimationTab(unittest.TestCase):
 
     def test_drop_generate_preview_and_export_on_second_tab(self) -> None:
         self.assertEqual(len(self.app.notebook.tabs()), 2)
-        self.assertEqual(self.app.notebook.select(), str(self.app.gif_tab))
-        self.app.notebook.select(self.tab)
+        self.assertEqual(self.app.notebook.select(), str(self.tab))
         self.root.update()
         self.assertTrue(self.tab._active)
         with tempfile.TemporaryDirectory() as tmp:
@@ -51,15 +50,16 @@ class TestAnimationTab(unittest.TestCase):
             self.tab.toggle_pause()
             self.assertTrue(self.tab._paused)
             self.assertIsNone(self.tab._play_id)
-            for suffix in (".png", ".swf"):
+            for suffix in (".gif", ".swf"):
                 destination = Path(tmp) / f"output{suffix}"
                 self.assertTrue(self.tab.start_export(destination))
                 self.wait_worker()
                 self.assertTrue(destination.is_file())
-            with Image.open(Path(tmp) / "output.png") as animation:
-                self.assertEqual(animation.n_frames, 24)
+            with Image.open(Path(tmp) / "output.gif") as animation:
+                self.assertGreater(animation.n_frames, 1)
+                self.assertLessEqual(animation.n_frames, 24)
                 self.assertEqual(animation.convert("RGBA").getpixel((0, 0))[3], 0)
-            with patch("ui.animation.messagebox.showerror") as error:
+            with patch("interface.animation.messagebox.showerror") as error:
                 self.assertFalse(self.tab.start_export(source))
                 error.assert_called_once()
             self.assertEqual(source.read_bytes(), original)
@@ -71,7 +71,7 @@ class TestAnimationTab(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "opaque.png"
             Image.new("RGB", (20, 20), (30, 50, 70)).save(path)
-            with patch("ui.animation.messagebox.showerror") as error:
+            with patch("interface.animation.messagebox.showerror") as error:
                 self.tab.set_source(path)
                 self.wait_worker()
                 error.assert_called_once()
@@ -118,13 +118,13 @@ class TestAnimationTab(unittest.TestCase):
             for variable in self.tab.extra_effect_vars.values():
                 variable.set(True)
             self.assertFalse(self.tab.frames)
-            self.assertEqual(self.tab.btn_export_png["state"], "disabled")
+            self.assertEqual(self.tab.btn_export_gif["state"], "disabled")
             self.assertTrue(self.tab.start_generation())
             self.wait_worker()
             self.assertNotEqual(single_effect, (self.tab.width, self.tab.height, self.tab.frames))
             self.assertTrue(all(toggle._enabled for toggle in self.tab._options))
             self.assertTrue(all(rgba[3] == 0 for rgba, _ in self.tab.frames))
-            destination = Path(tmp) / "all-effects.png"
+            destination = Path(tmp) / "all-effects.gif"
             self.assertTrue(self.tab.start_export(destination))
             self.wait_worker()
             with Image.open(destination) as animation:
@@ -152,7 +152,7 @@ class TestAnimationTab(unittest.TestCase):
             self.root.update()
             visible_effects = self.tab._options[index * 10:(index + 1) * 10]
             for widget in (*visible_effects, self.tab._options[-1], self.tab.btn_generate,
-                           self.tab.btn_cancel, self.tab.btn_export_png, self.tab.btn_export_swf):
+                           self.tab.btn_cancel, self.tab.btn_export_gif, self.tab.btn_export_swf):
                 with self.subTest(page=index, widget=str(widget)):
                     self.assertTrue(widget.winfo_ismapped())
                     self.assertGreaterEqual(widget.winfo_height(), widget.winfo_reqheight())

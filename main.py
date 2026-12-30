@@ -20,7 +20,7 @@ __all__ = ["decode_gif", "build_swf", "convert_file", "main"]
 def main(argv: list[str] | None = None) -> int:
     args_list = sys.argv[1:] if argv is None else argv
     if not args_list or args_list == ["--gui"]:
-        from ui.app import launch_gui
+        from interface.app import launch_gui
 
         return launch_gui()
 

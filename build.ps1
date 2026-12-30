@@ -62,7 +62,7 @@ try {
             --windows-icon-from-ico="$icon" `
             --include-data-files="$icon=icon.ico" `
             --include-package=core `
-            --include-package=ui `
+            --include-package=interface `
             --assume-yes-for-downloads `
             --remove-output `
             --output-dir="$PSScriptRoot" `

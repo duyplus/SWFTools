@@ -20,7 +20,6 @@ from typing import Sequence
 from core.bgremove import (
     BgRemoveConfig,
     compute_content_bbox,
-    compute_target_size,
     detect_background_colors,
     format_hex_color,
     process_frames,
@@ -33,15 +32,15 @@ from core.gif2swf import (
     find_duplicate_outputs,
     plan_batch_outputs,
 )
-from ui.icons import load_svg_icon
-from ui.animation import AnimationTab
-from ui.preview import (
+from interface.icons import load_svg_icon
+from interface.animation import AnimationTab
+from interface.preview import (
     composite_checkerboard,
     compute_preview_size,
     encode_png_rgb,
     scale_rgba,
 )
-from ui.widgets import (
+from interface.widgets import (
     ACCENT_RUN,
     ACCENT_SKY,
     ACCENT_SKY_SOFT,
@@ -59,8 +58,8 @@ from ui.widgets import (
     TEXT,
     TEXT_MUTED,
     TEXT_SECONDARY,
-    DropZone,
     FpsStepper,
+    RoundedButton,
     RoundedButton,
     RoundedEntry,
     SegmentedControl,
@@ -70,16 +69,16 @@ from ui.widgets import (
     ToggleSwitch,
     draw_rounded_rect,
 )
-from ui.win32 import (
+from interface.win32 import (
     WindowsFileDropTarget,
     apply_dark_titlebar,
     enable_dpi_awareness,
 )
 
 PREVIEW_MAX_W = 540
-PREVIEW_MAX_H = 340
-PREVIEW_CAP_W = 640
-PREVIEW_CAP_H = 460
+PREVIEW_MAX_H = 420
+PREVIEW_CAP_W = 680
+PREVIEW_CAP_H = 520
 
 
 @dataclass
@@ -113,7 +112,7 @@ class Gif2SwfApp:
 
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("SWFTools · GIF to SWF & Tạo ảnh động")
+        self.root.title("SWFTools 1.0.0 | DUYPLUS")
         self.root.configure(bg=BG_ROOT)
         self.root.minsize(1000, 700)
         icon_path = _resolve_icon_path()
@@ -193,9 +192,17 @@ class Gif2SwfApp:
         style.theme_use("clam")
 
         style.configure(".", background=BG_ROOT, foreground=TEXT, font=("Segoe UI", 9))
-        style.configure("Tools.TNotebook", background=BG_ROOT, borderwidth=0)
-        style.configure("Tools.TNotebook.Tab", background=BG_CARD, foreground=TEXT_MUTED, padding=(20, 10))
-        style.map("Tools.TNotebook.Tab", background=[("selected", BG_CARD_ALT)], foreground=[("selected", ACCENT_SKY)])
+        style.layout("Tools.TNotebook.Tab", [])
+        style.layout("Tools.TNotebook", [("Tools.TNotebook.client", {"sticky": "nswe"})])
+        style.configure(
+            "Tools.TNotebook",
+            background=BG_ROOT,
+            borderwidth=0,
+            bordercolor=BG_ROOT,
+            lightcolor=BG_ROOT,
+            darkcolor=BG_ROOT,
+            tabmargins=(0, 0, 0, 0),
+        )
         style.layout("Modern.Treeview", [("Modern.Treeview.treearea", {"sticky": "nswe"})])
         style.configure(
             "Modern.Treeview",
@@ -240,63 +247,85 @@ class Gif2SwfApp:
         )
 
     def _build_ui(self) -> None:
-        self.notebook = ttk.Notebook(self.root, style="Tools.TNotebook")
-        self.notebook.pack(fill="both", expand=True)
-        self.gif_tab = tk.Frame(self.notebook, bg=BG_ROOT)
-        self.notebook.add(self.gif_tab, text="GIF → SWF")
-        outer = tk.Frame(self.gif_tab, bg=BG_ROOT, padx=18, pady=16)
-        outer.pack(fill="both", expand=True)
-        outer.grid_columnconfigure(0, weight=1)
-        outer.grid_rowconfigure(2, weight=1)
+        # Unified top navigation bar (brand + modern pill tabs + context spec chip)
+        topbar = tk.Frame(self.root, bg=BG_CARD, padx=18, pady=10)
+        topbar.pack(fill="x")
+        topbar.grid_columnconfigure(1, weight=1)
 
-        # 1. Header
-        header = tk.Frame(outer, bg=BG_ROOT)
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 14))
-        header.grid_columnconfigure(1, weight=1)
-
-        brand = tk.Frame(header, bg=BG_ROOT)
+        brand = tk.Frame(topbar, bg=BG_CARD)
         brand.grid(row=0, column=0, sticky="w")
 
-        logo_cv = tk.Canvas(brand, width=30, height=30, bg=BG_ROOT, highlightthickness=0, bd=0)
+        logo_cv = tk.Canvas(brand, width=32, height=32, bg=BG_CARD, highlightthickness=0, bd=0)
         logo_cv.pack(side="left", padx=(0, 10))
-        draw_rounded_rect(logo_cv, 1, 1, 29, 29, 8, fill=ACCENT_SKY_SOFT, outline="#1E4976", width=1.2)
+        draw_rounded_rect(logo_cv, 1, 1, 31, 31, 9, fill=ACCENT_SKY_SOFT, outline="#1E4976", width=1.2)
         self._logo_photo = load_svg_icon(self.root, "bolt", 16, ACCENT_SKY)
-        logo_cv.create_image(15, 15, image=self._logo_photo, anchor="center")
+        logo_cv.create_image(16, 16, image=self._logo_photo, anchor="center")
 
         tk.Label(
             brand,
             text="SWFTools",
-            bg=BG_ROOT,
+            bg=BG_CARD,
             fg=TEXT,
-            font=("Segoe UI", 15, "bold"),
+            font=("Segoe UI", 14, "bold"),
         ).pack(side="left")
 
-        pill = tk.Canvas(brand, width=78, height=22, bg=BG_ROOT, highlightthickness=0, bd=0)
-        pill.pack(side="left", padx=(10, 0))
-        draw_rounded_rect(pill, 1, 1, 77, 21, 10, fill=ACCENT_SKY_SOFT, outline="#1E4976")
-        pill.create_text(39, 11, text="GIF → SWF", fill=ACCENT_SKY, font=("Segoe UI", 8, "bold"))
-
-        spec_chip = tk.Canvas(header, width=216, height=24, bg=BG_ROOT, highlightthickness=0, bd=0)
-        spec_chip.grid(row=0, column=1, sticky="e")
-        draw_rounded_rect(spec_chip, 1, 1, 215, 23, 10, fill=BG_CARD, outline=BORDER)
-        spec_chip.create_text(108, 12, text="SWF v10 · AS3 · RGBA Lossless", fill=TEXT_MUTED, font=("Consolas", 8))
-
-        # 2. Hero Drop Zone
-        self.drop_zone = DropZone(
-            outer,
-            on_click_area=self._pick_files,
-            on_pick_files=self._pick_files,
-            on_pick_dir=self._pick_directory,
+        # Centered segmented pill tab switcher synced with ttk.Notebook
+        tab_track = tk.Frame(
+            topbar,
+            bg=BG_WELL,
+            highlightthickness=1,
+            highlightbackground=BORDER,
+            padx=3,
+            pady=3,
         )
-        self.drop_zone.grid(row=1, column=0, sticky="ew", pady=(0, 12))
-        self.btn_add_files = self.drop_zone.btn_add_files
-        self.btn_add_dir = self.drop_zone.btn_add_dir
+        tab_track.grid(row=0, column=1)
+        self._tab_buttons: dict[str, tk.Canvas] = {}
+        self._tab_icons: dict[tuple[str, bool], tk.PhotoImage] = {}
+        self._tab_hover: str | None = None
+        for key, label, icon_name in (
+            ("anim", "Tạo ảnh động", "image"),
+            ("gif", "GIF → SWF", "bolt"),
+        ):
+            cv = tk.Canvas(
+                tab_track,
+                width=136 if key == "anim" else 118,
+                height=30,
+                bg=BG_WELL,
+                highlightthickness=0,
+                bd=0,
+                cursor="hand2",
+            )
+            cv.pack(side="left", padx=2)
+            self._tab_icons[(key, True)] = load_svg_icon(self.root, icon_name, 14, ACCENT_SKY)
+            self._tab_icons[(key, False)] = load_svg_icon(self.root, icon_name, 14, TEXT_MUTED)
+            cv._tab_label = label  # type: ignore[attr-defined]
+            cv.bind("<Button-1>", lambda _e, k=key: self._select_top_tab(k))
+            cv.bind("<Enter>", lambda _e, k=key: self._set_top_tab_hover(k))
+            cv.bind("<Leave>", lambda _e: self._set_top_tab_hover(None))
+            self._tab_buttons[key] = cv
 
-        # 3. Middle Split: Queue (left) + Preview (right)
+        self._spec_chip = tk.Canvas(topbar, width=216, height=26, bg=BG_CARD, highlightthickness=0, bd=0)
+        self._spec_chip.grid(row=0, column=2, sticky="e")
+
+        # Crisp 1px divider below topbar
+        tk.Frame(self.root, bg=BORDER, height=1).pack(fill="x")
+
+        self.notebook = ttk.Notebook(self.root, style="Tools.TNotebook")
+        self.notebook.pack(fill="both", expand=True)
+        self.animation_tab = AnimationTab(self.notebook)
+        self.notebook.add(self.animation_tab, text="Tạo ảnh động")
+        self.gif_tab = tk.Frame(self.notebook, bg=BG_ROOT)
+        self.notebook.add(self.gif_tab, text="GIF → SWF")
+        outer = tk.Frame(self.gif_tab, bg=BG_ROOT, padx=16, pady=12)
+        outer.pack(fill="both", expand=True)
+        outer.grid_columnconfigure(0, weight=1)
+        outer.grid_rowconfigure(0, weight=1)
+
+        # 1. Middle Split: Queue (left) + Preview (right)
         mid = tk.Frame(outer, bg=BG_ROOT)
-        mid.grid(row=2, column=0, sticky="nsew", pady=(0, 12))
-        mid.grid_columnconfigure(0, weight=2)
-        mid.grid_columnconfigure(1, weight=3)
+        mid.grid(row=0, column=0, sticky="nsew", pady=(0, 12))
+        mid.grid_columnconfigure(0, weight=1)
+        mid.grid_columnconfigure(1, weight=1)
         mid.grid_rowconfigure(0, weight=1)
 
         # Left Card: Queue
@@ -314,17 +343,23 @@ class Gif2SwfApp:
             textvariable=self.queue_title_var,
             bg=BG_CARD,
             fg=TEXT,
-            font=("Segoe UI", 10, "bold"),
-        ).grid(row=0, column=0, sticky="w")
+            font=("Segoe UI", 9, "bold"),
+        ).grid(row=0, column=0, sticky="w", padx=(0, 6))
 
         q_actions = tk.Frame(q_hdr, bg=BG_CARD)
         q_actions.grid(row=0, column=1, sticky="e")
+        self._add_popup: tk.Toplevel | None = None
+
+        self.btn_add = RoundedButton(
+            q_actions, "Chọn GIF...", self._show_add_menu, variant="sky", icon="folder", height=28, padx=10, radius=7, bg_surface=BG_CARD
+        )
+        self.btn_add.pack(side="left", padx=(0, 6))
         self.btn_remove = RoundedButton(
-            q_actions, "Xóa chọn", self.remove_selected, variant="ghost", icon="trash", height=28, padx=10, radius=7, bg_surface=BG_CARD
+            q_actions, "Xóa chọn", self.remove_selected, variant="ghost", icon="trash", height=28, padx=8, radius=7, bg_surface=BG_CARD
         )
         self.btn_remove.pack(side="left", padx=(0, 6))
         self.btn_clear = RoundedButton(
-            q_actions, "Xóa tất cả", self.clear_queue, variant="ghost", icon="x_circle", height=28, padx=10, radius=7, bg_surface=BG_CARD
+            q_actions, "Xóa tất cả", self.clear_queue, variant="ghost", icon="x_circle", height=28, padx=8, radius=7, bg_surface=BG_CARD
         )
         self.btn_clear.pack(side="left")
 
@@ -373,7 +408,7 @@ class Gif2SwfApp:
         p_hdr.grid_columnconfigure(0, weight=1)
         tk.Label(
             p_hdr,
-            text="Xem trước GIF",
+            text="Xem trước",
             bg=BG_CARD,
             fg=TEXT,
             font=("Segoe UI", 10, "bold"),
@@ -396,7 +431,7 @@ class Gif2SwfApp:
             highlightthickness=1,
             highlightbackground=BORDER,
             width=480,
-            height=320,
+            height=420,
         )
         self.preview_well = well
         well.grid(row=1, column=0, sticky="nsew")
@@ -436,9 +471,9 @@ class Gif2SwfApp:
             anchor="w",
         ).pack(fill="x", pady=(2, 0))
 
-        # 4. Settings Card
+        # 2. Settings Card
         settings_card = self._make_card(outer, padx=14, pady=12)
-        settings_card.grid(row=3, column=0, sticky="ew", pady=(0, 14))
+        settings_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
         settings_card.grid_columnconfigure(1, weight=1)
 
         tk.Label(
@@ -486,7 +521,8 @@ class Gif2SwfApp:
             insertbackground=ACCENT_SKY,
             relief="flat",
             highlightthickness=1,
-            highlightbackground=BORDER_LIGHT,
+            highlightbackground=BORDER,
+            highlightcolor=ACCENT_SKY,
             width=5,
             justify="center",
             font=("Consolas", 9),
@@ -503,7 +539,8 @@ class Gif2SwfApp:
             insertbackground=ACCENT_SKY,
             relief="flat",
             highlightthickness=1,
-            highlightbackground=BORDER_LIGHT,
+            highlightbackground=BORDER,
+            highlightcolor=ACCENT_SKY,
             width=5,
             justify="center",
             font=("Consolas", 9),
@@ -640,9 +677,9 @@ class Gif2SwfApp:
         self._render_color_chips()
         self._sync_bg_controls_state()
 
-        # 5. Footer Progress & Actions
+        # 3. Footer Progress & Actions
         footer = tk.Frame(outer, bg=BG_ROOT)
-        footer.grid(row=4, column=0, sticky="ew")
+        footer.grid(row=2, column=0, sticky="ew")
         footer.grid_columnconfigure(0, weight=1)
 
         prog_row = tk.Frame(footer, bg=BG_ROOT)
@@ -691,9 +728,50 @@ class Gif2SwfApp:
             btns_right, "Chuyển đổi", self.start_conversion, variant="primary", icon="bolt", height=36, padx=16, bg_surface=BG_ROOT
         )
         self.btn_convert.pack(side="left")
-        self.animation_tab = AnimationTab(self.notebook)
-        self.notebook.add(self.animation_tab, text="Tạo ảnh động")
         self.notebook.enable_traversal()
+        self.notebook.select(self.animation_tab)
+        self.animation_tab.set_active(True)
+        self._refresh_top_tabs()
+
+    def _select_top_tab(self, key: str) -> None:
+        target = self.animation_tab if key == "anim" else self.gif_tab
+        self.notebook.select(target)
+
+    def _set_top_tab_hover(self, key: str | None) -> None:
+        self._tab_hover = key
+        self._refresh_top_tabs()
+
+    def _refresh_top_tabs(self) -> None:
+        active_key = "anim" if self._animation_selected() else "gif"
+        for key, cv in self._tab_buttons.items():
+            cv.delete("all")
+            w = int(float(cv.cget("width")))
+            h = int(float(cv.cget("height")))
+            is_active = key == active_key
+            if is_active:
+                draw_rounded_rect(cv, 1, 1, w - 1, h - 1, 7, fill=ACCENT_SKY_SOFT, outline="#1E4976", width=1.0)
+                fg = ACCENT_SKY
+            elif key == self._tab_hover:
+                draw_rounded_rect(cv, 1, 1, w - 1, h - 1, 7, fill=BG_ROW_HOVER, outline="")
+                fg = TEXT
+            else:
+                fg = TEXT_MUTED
+            icon = self._tab_icons[(key, is_active)]
+            label = cv._tab_label  # type: ignore[attr-defined]
+            cx = w / 2
+            cy = h / 2
+            text_x = cx + 9
+            cv.create_image(cx - (38 if key == "anim" else 31), cy, image=icon, anchor="center")
+            cv.create_text(text_x, cy, text=label, fill=fg, font=("Segoe UI", 9, "bold"), anchor="center")
+
+        self._spec_chip.delete("all")
+        draw_rounded_rect(self._spec_chip, 1, 1, 215, 25, 10, fill=BG_WELL, outline=BORDER)
+        spec_text = "24 FPS · 1s · 60 hiệu ứng" if active_key == "anim" else "SWF v10 · AS3 · RGBA Lossless"
+        self._spec_chip.create_text(108, 13, text=spec_text, fill=TEXT_MUTED, font=("Consolas", 8))
+
+    def _on_tab_changed(self, _event=None) -> None:
+        self._refresh_top_tabs()
+        self.animation_tab.set_active(self._animation_selected())
 
     def _set_status_dot(self, color: str) -> None:
         self.status_dot.delete("all")
@@ -712,7 +790,7 @@ class Gif2SwfApp:
         self.preview_label.bind("<Button-1>", self._on_preview_click)
         self.preview_well.bind("<Configure>", self._on_preview_well_resize)
         self.root.bind("<Escape>", lambda _e: self.animation_tab.cancel() if self._animation_selected() else self.cancel_conversion())
-        self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self.animation_tab.set_active(self._animation_selected()))
+        self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
         self.output_dir_var.trace_add("write", lambda *_: self._refresh_planned_outputs())
         self.bg_tolerance_var.trace_add("write", lambda *_: self.bg_tol_label_var.set(str(self.bg_tolerance_var.get())))
         self.bg_softness_var.trace_add("write", lambda *_: self.bg_soft_label_var.set(str(self.bg_softness_var.get())))
@@ -775,11 +853,70 @@ class Gif2SwfApp:
             self._set_status_dot(ACCENT_SKY)
             self.status_var.set("Đang chuyển đổi — hãy chờ hoàn tất hoặc nhấn Hủy trước khi thêm tệp")
             return
-        self.drop_zone.flash_drop()
         added, skipped = self.add_paths(paths)
         if added == 0 and skipped > 0:
             self._set_status_dot(STATUS_ERROR)
             self.status_var.set(f"Không có file .gif hợp lệ (đã bỏ qua {skipped} mục không phải GIF)")
+
+    def _close_add_menu(self, _event=None) -> None:
+        if self._add_popup is not None:
+            try:
+                self._add_popup.destroy()
+            except tk.TclError:
+                pass
+            self._add_popup = None
+
+    def _show_add_menu(self) -> None:
+        if self._converting:
+            return
+        if self._add_popup is not None:
+            self._close_add_menu()
+            return
+        popup = tk.Toplevel(self.root)
+        popup.overrideredirect(True)
+        popup.configure(bg=BORDER)
+        popup.attributes("-topmost", True)
+        self._add_popup = popup
+
+        inner = tk.Frame(popup, bg=BG_CARD_ALT, padx=4, pady=4)
+        inner.pack(padx=1, pady=1)
+
+        def run_item(fn) -> None:
+            self._close_add_menu()
+            fn()
+
+        for text, shortcut, fn in (
+            ("Chọn file GIF...", "Ctrl+O", self._pick_files),
+            ("Chọn thư mục...", "Ctrl+Shift+O", self._pick_directory),
+        ):
+            row = tk.Frame(inner, bg=BG_CARD_ALT, padx=10, pady=6, cursor="hand2")
+            row.pack(fill="x")
+            lbl = tk.Label(row, text=text, bg=BG_CARD_ALT, fg=TEXT, font=("Segoe UI", 9), anchor="w", cursor="hand2")
+            lbl.pack(side="left", padx=(0, 18))
+            sc = tk.Label(row, text=shortcut, bg=BG_CARD_ALT, fg=TEXT_MUTED, font=("Consolas", 8), anchor="e", cursor="hand2")
+            sc.pack(side="right")
+
+            def on_enter(_e, r=row, l1=lbl, l2=sc) -> None:
+                for w in (r, l1, l2):
+                    w.configure(bg=BG_ROW_SELECT)
+                l1.configure(fg=ACCENT_SKY)
+
+            def on_leave(_e, r=row, l1=lbl, l2=sc) -> None:
+                for w in (r, l1, l2):
+                    w.configure(bg=BG_CARD_ALT)
+                l1.configure(fg=TEXT)
+
+            for w in (row, lbl, sc):
+                w.bind("<Enter>", on_enter)
+                w.bind("<Leave>", on_leave)
+                w.bind("<Button-1>", lambda _e, f=fn: run_item(f))
+
+        x = self.btn_add.winfo_rootx()
+        y = self.btn_add.winfo_rooty() + self.btn_add.winfo_height() + 4
+        popup.geometry(f"+{x}+{y}")
+        popup.focus_force()
+        popup.bind("<FocusOut>", self._close_add_menu)
+        popup.bind("<Escape>", self._close_add_menu)
 
     def _pick_files(self) -> None:
         if self._converting:
@@ -1635,8 +1772,7 @@ class Gif2SwfApp:
         self._converting = converting
         state_idle = "disabled" if converting else "normal"
         for widget in (
-            self.btn_add_files,
-            self.btn_add_dir,
+            self.btn_add,
             self.btn_remove,
             self.btn_clear,
             self.btn_out_dir,
@@ -1821,6 +1957,7 @@ class Gif2SwfApp:
 
     def shutdown(self) -> None:
         """Clean up timers, worker cancellation, Win32 subclass, and destroy root."""
+        self._close_add_menu()
         self.animation_tab.shutdown()
         self._cancel_event.set()
         self._preview_gen += 1
