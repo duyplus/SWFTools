@@ -122,9 +122,10 @@ class TestAnimation(unittest.TestCase):
 
     def test_effect_catalog_has_distinct_ids_and_labels(self) -> None:
         self.assertEqual(len(EXTRA_EFFECTS), 57)
-        self.assertEqual(tuple(name for name, _label in EXTRA_EFFECTS[-10:]),
-                         ("fan", "peacock", "hourglass", "dreamcatcher", "beads",
-                          "music_notes", "paper_planes", "scroll", "compass", "dragon_scales"))
+        self.assertEqual(tuple(name for name, _label in EXTRA_EFFECTS[-11:]),
+                         ("neon_pulse", "golden_dust", "shock_burst", "spirit_flames",
+                          "phoenix_plume", "diamond_frame", "flame_trails", "starlight_fall",
+                          "gem_sparkles", "energy_blades", "sparkle_ring"))
         self.assertEqual(len({name for name, _label in EXTRA_EFFECTS}), len(EXTRA_EFFECTS))
         self.assertEqual(len({label for _name, label in EXTRA_EFFECTS}), len(EXTRA_EFFECTS))
         self.assertTrue(all(name and label.strip() for name, label in EXTRA_EFFECTS))

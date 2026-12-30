@@ -177,3 +177,42 @@ class TestAnimationTab(unittest.TestCase):
         self.assertFalse(self.tab._busy)
         self.assertFalse(self.tab.frames)
         self.assertEqual(self.tab.status_var.get(), "Đã hủy.")
+
+    def test_effect_hover_preview_renders_caches_and_hides(self) -> None:
+        self.root.deiconify()
+        self.root.update()
+        toggle = self.tab._options[0]
+        self.tab._on_effect_enter(toggle, "__glow__", "Hào quang")
+        self.tab._show_hover_preview(toggle, "__glow__", "Hào quang")
+        deadline = time.monotonic() + 5
+        while not self.tab._hover_photos and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(0.01)
+        self.assertEqual(len(self.tab._hover_photos), 12)
+        self.assertIsNotNone(self.tab._hover_win)
+        self.assertTrue(self.tab._hover_win.winfo_ismapped())
+        self.assertEqual(self.tab._hover_title_var.get(), "Hào quang")
+        self.assertTrue(self.tab._hover_cache)
+
+        # Hide & reopen from cache immediately
+        self.tab._hide_hover_preview()
+        self.assertFalse(self.tab._hover_win.winfo_ismapped())
+        self.assertEqual(self.tab._hover_photos, [])
+        self.tab._hover_target = (toggle, "__glow__", "Hào quang")
+        self.tab._show_hover_preview(toggle, "__glow__", "Hào quang")
+        self.assertEqual(len(self.tab._hover_photos), 12)
+        self.assertTrue(self.tab._hover_win.winfo_ismapped())
+        # Switching directly to another uncached effect must still resolve automatically
+        toggle2 = self.tab._options[1]
+        self.tab._hover_target = (toggle2, "__shimmer__", "Ánh sáng quét")
+        self.tab._show_hover_preview(toggle2, "__shimmer__", "Ánh sáng quét")
+        self.assertTrue(self.tab._hover_loading)
+        deadline = time.monotonic() + 5
+        while self.tab._hover_loading and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(0.01)
+        self.assertFalse(self.tab._hover_loading)
+        self.assertEqual(len(self.tab._hover_photos), 12)
+        self.assertEqual(self.tab._hover_title_var.get(), "Ánh sáng quét")
+        self.tab._hide_hover_preview()
+        self.assertIsNone(self.tab._hover_play_id)

@@ -10,7 +10,7 @@ Công cụ Windows gồm 2 chức năng chính: **Tạo ảnh động từ ảnh
 
 - **Tạo ảnh động (Tab 1):** Nhận PNG/WebP/GIF/JPEG/BMP, tạo vòng lặp 24 frame / 1 giây với **60 hiệu ứng** (chia 6 trang, kết hợp tự do), chọn màu nhanh SVG + bảng màu tùy chỉnh, tùy chọn xóa nền từ viền, xem trước/tạm dừng, xuất **SWF** (alpha mềm) hoặc **GIF** (trong suốt 1-bit).
 - **GIF → SWF (Tab 2):** Chuyển đổi hàng loạt có kéo thả Windows Explorer (hỗ trợ tên tiếng Việt), xóa nền đa màu (chấm màu trung vị 3×3 trực tiếp trên ảnh xem trước), cắt viền, đổi kích thước, so sánh **Xem gốc / Kết quả** và hủy tác vụ nền.
-- **Giao diện tối hiện đại:** HiDPI, thanh tiêu đề tối Windows 10/11, icon SVG mượt.
+- **Giao diện tối hiện đại:** HiDPI, icon SVG mượt.
 
 ## Cài đặt & Chạy
 

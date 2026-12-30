@@ -17,7 +17,7 @@ from core.gif2swf import build_swf
 
 EXTRA_EFFECTS = (
     ("fire", "Lửa viền"),
-    ("lightning", "Tia điện"),
+    ("lightning", "Viền tia điện"),
     ("magic_ring", "Vòng phép"),
     ("stars", "Sao lấp lánh"),
     ("hearts", "Trái tim bay"),
@@ -32,15 +32,11 @@ EXTRA_EFFECTS = (
     ("leaves", "Lá rơi"),
     ("confetti", "Pháo giấy"),
     ("smoke", "Khói sương"),
-    ("aurora", "Dải cực quang"),
     ("plasma", "Viền plasma"),
     ("ice_shards", "Mảnh băng"),
     ("butterflies", "Bướm bay"),
     ("fireworks", "Pháo hoa"),
-    ("helix", "Chuỗi xoắn kép"),
     ("diamonds", "Tinh thể xoay"),
-    ("radar", "Quét radar"),
-    ("waves", "Sóng âm"),
     ("gears", "Bánh răng phép"),
     ("vortex", "Lốc xoáy"),
     ("runes", "Cổ tự xoay"),
@@ -51,7 +47,6 @@ EXTRA_EFFECTS = (
     ("lotus", "Sen ánh sáng"),
     ("chain", "Dây xích sáng"),
     ("portals", "Cổng không gian"),
-    ("starburst", "Mặt trời xoay"),
     ("magic_grid", "Lưới ma thuật"),
     ("constellation", "Chòm sao"),
     ("saturn", "Vành đai hành tinh"),
@@ -59,20 +54,25 @@ EXTRA_EFFECTS = (
     ("lanterns", "Đèn lồng bay"),
     ("snowflakes", "Hoa tuyết xoay"),
     ("swords", "Kiếm giao nhau"),
-    ("shield", "Khiên năng lượng"),
-    ("ribbons", "Dải lụa bay"),
     ("hexagons", "Lục giác nổi"),
-    ("light_curtain", "Rèm ánh sáng"),
     ("fan", "Quạt ánh sáng"),
     ("peacock", "Đuôi công"),
     ("hourglass", "Đồng hồ cát"),
     ("dreamcatcher", "Bùa bắt giấc mơ"),
     ("beads", "Chuỗi ngọc sáng"),
-    ("music_notes", "Nốt nhạc bay"),
     ("paper_planes", "Máy bay giấy"),
-    ("scroll", "Cuộn thư phép"),
-    ("compass", "La bàn xoay"),
     ("dragon_scales", "Vảy rồng"),
+    ("neon_pulse", "Viền neon nhịp"),
+    ("golden_dust", "Bụi vàng bay"),
+    ("shock_burst", "Bùng nổ sáng"),
+    ("spirit_flames", "Lửa linh hồn"),
+    ("phoenix_plume", "Lông phượng hoàng"),
+    ("diamond_frame", "Viền kim cương"),
+    ("flame_trails", "Vệt lửa bay"),
+    ("starlight_fall", "Thác sao rơi"),
+    ("gem_sparkles", "Ngọc lấp lánh"),
+    ("energy_blades", "Lưỡi kiếm khí"),
+    ("sparkle_ring", "Vòng sao xoay"),
 )
 
 
@@ -172,23 +172,49 @@ def _draw_ornament_effects(
                                py+x*math.cos(theta)-y*math.sin(theta)))
             draw.line(points, fill=(*(bright if index % 3 == 0 else color), 220), width=1)
     if "portals" in selected:
-        portal_rx = min(pad*0.25, rx*0.18)*(0.85+0.15*math.sin(angle))
-        portal_ry = ry*0.82
+        portal_rx = max(4.0, min(pad * 0.34, rx * 0.22)) * (0.9 + 0.1 * math.sin(angle))
+        portal_ry = max(8.0, ry * 0.86)
         for side in (-1, 1):
-            px = cx+side*rx*0.86
-            draw.ellipse((px-portal_rx, cy-portal_ry, px+portal_rx, cy+portal_ry),
-                         outline=(*color, 100), width=1)
-            points = [(px+portal_rx*math.cos(side*angle-step*0.08),
-                       cy+portal_ry*math.sin(side*angle-step*0.08)) for step in range(21)]
-            draw.line(points, fill=(*bright, 235), width=2)
-    if "starburst" in selected:
-        points = []
-        for step in range(26):
-            theta = angle + step*math.tau/26
-            reach = 0.98 if step % 2 == 0 else 0.72
-            points.append((cx+rx*reach*math.cos(theta), cy+ry*reach*math.sin(theta)))
-        draw.polygon(points, fill=(*color, 40))
-        draw.line(points+[points[0]], fill=(*bright, round(165+45*math.sin(angle))), width=1)
+            px = cx + side * rx * 0.86
+            # Outer soft rift glow + inner vortex rings
+            draw.ellipse((px - portal_rx * 1.18, cy - portal_ry * 1.06, px + portal_rx * 1.18, cy + portal_ry * 1.06),
+                         fill=(*color, 38), outline=(*color, 95), width=2)
+            draw.ellipse((px - portal_rx * 0.88, cy - portal_ry * 0.88, px + portal_rx * 0.88, cy + portal_ry * 0.88),
+                         fill=(*color, 55), outline=(*bright, 140), width=1)
+            for arm in range(3):
+                pts = []
+                for step in range(22):
+                    t = step / 21
+                    th = side * angle * 2 + arm * math.tau / 3 - t * 2.1
+                    sc = 0.32 + 0.72 * t
+                    pts.append((px + portal_rx * sc * math.cos(th), cy + portal_ry * sc * math.sin(th)))
+                draw.line(pts, fill=(*color, 155), width=3)
+                draw.line(pts, fill=(*bright, 240), width=1)
+            # Orbiting energy sparks along rim
+            for sp in range(5):
+                th = side * angle + sp * math.tau / 5
+                sx = px + portal_rx * 1.08 * math.cos(th)
+                sy = cy + portal_ry * 1.02 * math.sin(th)
+                draw.ellipse((sx - 1.6, sy - 1.6, sx + 1.6, sy + 1.6), fill=(*bright, 245))
+    if "phoenix_plume" in selected:
+        for side in (-1, 1):
+            base_x = cx + side * rx * 0.25
+            base_y = cy + ry * 0.55
+            for i in range(5):
+                sway = 0.08 * math.sin(angle + i * 0.55 + side)
+                span_x = rx * (0.68 + i * 0.075)
+                span_y = ry * (0.88 - i * 0.16 + sway)
+                pts = []
+                for step in range(13):
+                    t = step / 12
+                    px = base_x + side * span_x * (t ** 0.85)
+                    py = base_y - span_y * math.sin(t * math.pi * 0.68)
+                    pts.append((px, py))
+                op = round(140 + 75 * (0.5 + 0.5 * math.sin(angle * 2 - i * 0.7)))
+                draw.line(pts, fill=(*color, op // 2), width=5)
+                draw.line(pts, fill=(*bright, op), width=2)
+                tx, ty = pts[-1]
+                draw.ellipse((tx - 2.2, ty - 2.2, tx + 2.2, ty + 2.2), fill=(*bright, op))
     if "magic_grid" in selected:
         for index in range(9):
             offset = -1 + index/4
@@ -292,28 +318,44 @@ def _draw_fantasy_effects(
                        (bx+nx*pad*0.24, by+ny*pad*0.24)], fill=(*color, 235), width=2)
             draw.line([(bx, by), (bx-dx/length*pad*0.28, by-dy/length*pad*0.28)],
                       fill=(*bright, 220), width=2)
-    if "shield" in selected:
-        points = [(cx, cy-ry*0.95), (cx+rx*0.88, cy-ry*0.55),
-                  (cx+rx*0.72, cy+ry*0.35), (cx, cy+ry*0.98),
-                  (cx-rx*0.72, cy+ry*0.35), (cx-rx*0.88, cy-ry*0.55)]
-        draw.polygon(points, fill=(*color, round(30+12*math.sin(angle))))
-        draw.line(points+[points[0]], fill=(*bright, round(195+40*math.sin(angle))), width=2)
-        scan = math.sin(angle)
-        reach = rx*(0.28+0.48*(1-abs(scan)))
-        py = cy+ry*0.8*scan
-        draw.line([(cx-reach, py), (cx+reach, py)], fill=(*color, 180), width=2)
-    if "ribbons" in selected:
+    if "diamond_frame" in selected:
+        # Crisp double beveled diamond frame with gleaming corner jewels
+        cut = min(pad * 0.55, ry * 0.42)
+        ox0, oy0, ox1, oy1 = cx - rx * 0.96, cy - ry * 0.94, cx + rx * 0.96, cy + ry * 0.94
+        outer = [
+            (ox0 + cut, oy0), (ox1 - cut, oy0), (ox1, oy0 + cut), (ox1, oy1 - cut),
+            (ox1 - cut, oy1), (ox0 + cut, oy1), (ox0, oy1 - cut), (ox0, oy0 + cut),
+        ]
+        ic = cut * 0.7
+        inner = [
+            (ox0 + ic + 4, oy0 + 4), (ox1 - ic - 4, oy0 + 4), (ox1 - 4, oy0 + ic + 4), (ox1 - 4, oy1 - ic - 4),
+            (ox1 - ic - 4, oy1 - 4), (ox0 + ic + 4, oy1 - 4), (ox0 + 4, oy1 - ic - 4), (ox0 + 4, oy0 + ic + 4),
+        ]
+        draw.line(outer + [outer[0]], fill=(*color, 130), width=3)
+        draw.line(outer + [outer[0]], fill=(*bright, round(195 + 45 * math.sin(angle))), width=1)
+        draw.line(inner + [inner[0]], fill=(*color, 90), width=1)
+        for idx, (jx, jy) in enumerate(((ox0 + cut * 0.5, oy0 + cut * 0.5), (ox1 - cut * 0.5, oy0 + cut * 0.5),
+                                        (ox1 - cut * 0.5, oy1 - cut * 0.5), (ox0 + cut * 0.5, oy1 - cut * 0.5))):
+            pulse = 0.5 + 0.5 * math.sin(angle * 2 + idx * 1.6)
+            r = 2.6 + 2.4 * pulse
+            draw.polygon([(jx, jy - r), (jx + r, jy), (jx, jy + r), (jx - r, jy)], fill=(*bright, round(140 + 115 * pulse)))
+            draw.line([(jx - r * 1.6, jy), (jx + r * 1.6, jy)], fill=(*bright, round(190 * pulse)), width=1)
+            draw.line([(jx, jy - r * 1.6), (jx, jy + r * 1.6)], fill=(*bright, round(190 * pulse)), width=1)
+    if "flame_trails" in selected:
         for side in (-1, 1):
-            outer, inner = [], []
-            for step in range(49):
-                t = step*math.tau/48
-                px = pad*0.7+(width-pad*1.4)*step/48
-                py = cy+side*ry*(0.78+0.13*math.sin(t+angle))
-                twist = pad*0.12*math.cos(t*2-angle)
-                outer.append((px, py-twist))
-                inner.append((px, py+twist))
-            draw.polygon(outer+list(reversed(inner)), fill=(*color, 140))
-            draw.line(outer, fill=(*bright, 205), width=1)
+            base_phase = (phase + (0.5 if side == -1 else 0.0)) % 1.0
+            for step in range(30, -1, -1):
+                u = (base_phase - step * 0.022) % 1.0
+                t = 1 - step / 31
+                px = pad * 0.65 + (width - pad * 1.3) * (u if side == 1 else 1 - u)
+                py = cy + side * ry * (0.82 + 0.14 * math.sin(u * math.tau + angle))
+                op = round(235 * (t ** 1.7) * math.sin(math.pi * u) ** 0.55)
+                r = 0.8 + 3.6 * (t ** 1.3)
+                draw.ellipse((px - r, py - r, px + r, py + r), fill=(*(bright if step < 5 else color), op))
+            hx = pad * 0.65 + (width - pad * 1.3) * (base_phase if side == 1 else 1 - base_phase)
+            hy = cy + side * ry * (0.82 + 0.14 * math.sin(base_phase * math.tau + angle))
+            hop = round(250 * math.sin(math.pi * base_phase) ** 0.55)
+            draw.ellipse((hx - 3.8, hy - 3.8, hx + 3.8, hy + 3.8), fill=(*bright, hop))
     if "hexagons" in selected:
         for index in range(10):
             progress = (phase+index/10) % 1
@@ -327,14 +369,21 @@ def _draw_fantasy_effects(
                        py+radius*math.sin(angle+index+step*math.tau/6)) for step in range(6)]
             draw.line(points+[points[0]], fill=(*color, opacity), width=1)
             draw.line(points[:3], fill=(*bright, opacity), width=1)
-    if "light_curtain" in selected:
-        for index in range(19):
-            px = pad*0.8+(width-pad*1.6)*index/18
-            pulse = 0.5+0.5*math.sin(angle+index*0.7)
-            top = pad*0.45
-            bottom = top+pad*(0.18+0.48*pulse)
-            draw.line([(px, top), (px, bottom)], fill=(*color, round(70+110*pulse)), width=1)
-            draw.ellipse((px-1, bottom-1, px+1, bottom+1), fill=(*bright, round(120+125*pulse)))
+    if "starlight_fall" in selected:
+        for index in range(18):
+            prog = (phase + (index * 0.37) % 1.0) % 1.0
+            px = pad * 0.7 + (width - pad * 1.4) * ((index * 0.618 + 0.12) % 1.0)
+            head_y = pad * 0.4 + prog * (height - pad * 0.8)
+            tail_len = max(8.0, pad * (0.45 + 0.25 * (index % 3)))
+            op = round(235 * math.sin(math.pi * prog) ** 1.4)
+            draw.line([(px, max(2.0, head_y - tail_len)), (px, head_y)], fill=(*color, op // 2), width=2)
+            draw.line([(px, max(2.0, head_y - tail_len * 0.45)), (px, head_y)], fill=(*bright, op), width=1)
+            r = 2.6 + (index % 2) * 1.2
+            draw.polygon([(px, head_y - r), (px + r * 0.28, head_y - r * 0.28),
+                          (px + r, head_y), (px + r * 0.28, head_y + r * 0.28),
+                          (px, head_y + r), (px - r * 0.28, head_y + r * 0.28),
+                          (px - r, head_y), (px - r * 0.28, head_y - r * 0.28)],
+                         fill=(*bright, op))
 
 
 def _draw_enchanted_effects(
@@ -418,18 +467,19 @@ def _draw_enchanted_effects(
                 draw.ellipse((px-radius, py-radius, px+radius, py+radius),
                              fill=(*color, round(135+95*pulse)))
                 draw.ellipse((px-radius*0.5, py-radius*0.5, px, py), fill=(*bright, 230))
-    if "music_notes" in selected:
-        for index in range(8):
-            progress = (phase+index/8) % 1
-            px = pad*0.62 if index % 2 == 0 else width-pad*0.7
-            px += pad*0.08*math.sin(angle+index)
-            py = height-pad*0.85-progress*(height-pad*1.7)
-            opacity = round(225*math.sin(math.pi*progress)**2)
-            draw.ellipse((px-3, py-1.5, px+1, py+1.5), fill=(*bright, opacity))
-            draw.line([(px+1, py), (px+1, py-7), (px+5, py-5)], fill=(*color, opacity), width=1)
-            if index % 2:
-                draw.line([(px+5, py-5), (px+5, py+1)], fill=(*color, opacity), width=1)
-                draw.ellipse((px+1, py, px+5, py+3), fill=(*bright, opacity))
+    if "gem_sparkles" in selected:
+        for index in range(12):
+            theta = index * math.tau / 12 + 0.12 * math.sin(angle + index)
+            px = cx + rx * (0.9 + 0.08 * math.sin(index * 2.1)) * math.cos(theta)
+            py = cy + ry * (0.9 + 0.08 * math.cos(index * 1.7)) * math.sin(theta)
+            pulse = 0.5 + 0.5 * math.sin(angle * 2 + index * 1.8)
+            r = 2.2 + 3.8 * pulse
+            op = round(100 + 155 * pulse)
+            draw.ellipse((px - r * 1.3, py - r * 1.3, px + r * 1.3, py + r * 1.3), fill=(*color, op // 4))
+            draw.polygon([(px, py - r), (px + r * 0.65, py), (px, py + r), (px - r * 0.65, py)],
+                         fill=(*color, round(op * 0.75)), outline=(*bright, op))
+            draw.line([(px - r * 1.5, py), (px + r * 1.5, py)], fill=(*bright, op), width=1)
+            draw.line([(px, py - r * 1.5), (px, py + r * 1.5)], fill=(*bright, op), width=1)
     if "paper_planes" in selected:
         for index in range(5):
             theta = angle+index*math.tau/5
@@ -443,41 +493,55 @@ def _draw_enchanted_effects(
             trail = [(cx+rx*0.91*math.cos(theta-step*0.04),
                       cy+ry*0.91*math.sin(theta-step*0.04)) for step in range(3, 10)]
             draw.line(trail, fill=(*color, 95), width=1)
-    if "scroll" in selected:
+    if "energy_blades" in selected:
+        # Twin sweeping crescent sword-slash arcs flanking left & right
         for side in (-1, 1):
-            py = cy+side*ry*0.88+math.sin(angle)*pad*0.04
-            left, right, depth = cx-rx*0.64, cx+rx*0.64, pad*0.13
-            points = [(left, py-depth), (right, py-depth), (right, py+depth), (left, py+depth)]
-            draw.polygon(points, fill=(*color, 65))
-            draw.line(points+[points[0]], fill=(*bright, round(170+55*math.sin(angle+side))), width=1)
-            for px in (left, right):
-                draw.ellipse((px-2, py-depth-1, px+2, py+depth+1), outline=(*color, 220), width=1)
-            for index in range(7):
-                px = left+(right-left)*(index+1)/8
-                draw.line([(px-1, py+1), (px, py-1), (px+1, py+1)],
-                          fill=(*bright, round(145+65*math.sin(angle+index))), width=1)
-    if "compass" in selected:
-        draw.ellipse((cx-rx*0.92, cy-ry*0.92, cx+rx*0.92, cy+ry*0.92), outline=(*color, 100), width=1)
-        for index in range(8):
-            theta = index*math.tau/8
-            draw.line([(cx+rx*0.79*math.cos(theta), cy+ry*0.79*math.sin(theta)),
-                       (cx+rx*0.92*math.cos(theta), cy+ry*0.92*math.sin(theta))], fill=(*bright, 195), width=1)
-        for side in (-1, 1):
-            points = [(cx+side*rx*0.88*math.cos(angle), cy+side*ry*0.88*math.sin(angle)),
-                      (cx-rx*0.13*math.sin(angle), cy+ry*0.13*math.cos(angle)),
-                      (cx+rx*0.13*math.sin(angle), cy-ry*0.13*math.cos(angle))]
-            draw.polygon(points, fill=(*(bright if side == 1 else color), 190))
+            prog = (phase + (0.5 if side == -1 else 0.0)) % 1.0
+            fade = math.sin(math.pi * prog) ** 0.9
+            sweep = -0.75 + prog * 1.5
+            pts_o, pts_i = [], []
+            for step in range(21):
+                u = step / 20
+                th = sweep + (u - 0.5) * 1.65
+                w_arc = math.sin(math.pi * u) * pad * 0.28
+                ax = cx + side * rx * (0.78 + 0.22 * math.cos(th))
+                ay = cy + ry * 0.88 * math.sin(th)
+                pts_o.append((ax + side * w_arc, ay))
+                pts_i.append((ax - side * w_arc * 0.35, ay))
+            draw.polygon(pts_o + list(reversed(pts_i)), fill=(*color, round(155 * fade)))
+            draw.line(pts_o, fill=(*bright, round(250 * fade)), width=2)
+    if "sparkle_ring" in selected:
+        # Orbiting ring of alternating 4-point twinkling stars with soft trailing arcs
+        for i in range(12):
+            th = angle + i * math.tau / 12
+            pulse = 0.5 + 0.5 * math.sin(angle * 2 + i * 1.4)
+            px = cx + rx * 0.94 * math.cos(th)
+            py = cy + ry * 0.92 * math.sin(th)
+            r = (2.6 if i % 2 == 0 else 1.8) + 2.2 * pulse
+            op = round(130 + 125 * pulse)
+            trail = [(cx + rx * 0.94 * math.cos(th - s * 0.03),
+                      cy + ry * 0.92 * math.sin(th - s * 0.03)) for s in range(6)]
+            draw.line(trail, fill=(*color, op // 2), width=2)
+            draw.ellipse((px - r * 1.15, py - r * 1.15, px + r * 1.15, py + r * 1.15), fill=(*color, op // 4))
+            draw.polygon([(px, py - r), (px + r * 0.3, py - r * 0.3),
+                          (px + r, py), (px + r * 0.3, py + r * 0.3),
+                          (px, py + r), (px - r * 0.3, py + r * 0.3),
+                          (px - r, py), (px - r * 0.3, py - r * 0.3)],
+                         fill=(*bright, op))
     if "dragon_scales" in selected:
-        span = (width-pad*1.6)/12
+        span = max(8.0, (width - pad * 1.5) / 11)
+        scale_h = max(5.0, pad * 0.24)
         for side in (-1, 1):
             for row in range(2):
-                for index in range(12-row):
-                    px = pad*0.8+span*(index+0.5+row*0.5)
-                    py = cy+side*(ry*0.96-row*pad*0.15)
-                    pulse = 0.5+0.5*math.sin(angle-index*0.55+row+side)
-                    points = [(px+span*0.48*math.cos(step*math.pi/12),
-                               py-side*pad*0.2*math.sin(step*math.pi/12)) for step in range(13)]
-                    draw.line(points, fill=(*(bright if row == 0 else color), round(100+135*pulse)), width=1)
+                count = max(1, 11 - row)
+                for index in range(count):
+                    px = pad * 0.75 + span * (index + 0.5 + row * 0.5)
+                    py = cy + side * (ry * 0.98 - row * scale_h * 0.65)
+                    wave = 0.5 + 0.5 * math.sin(angle * 2 - index * 0.65 + row * 0.9 + side)
+                    pts = [(px + span * 0.52 * math.cos(step * math.pi / 12),
+                            py - side * scale_h * math.sin(step * math.pi / 12)) for step in range(13)]
+                    draw.polygon(pts, fill=(*color, round(55 + 85 * wave)))
+                    draw.line(pts, fill=(*(bright if wave > 0.55 else color), round(120 + 135 * wave)), width=2 if row == 0 else 1)
 
 
 def _draw_extra_effects(
@@ -503,52 +567,111 @@ def _draw_extra_effects(
             ]
             draw.polygon(points, fill=(*color, round(80 + 45 * math.sin(angle + index))))
     if "magic_ring" in selected:
-        draw.ellipse((cx-rx, cy-ry, cx+rx, cy+ry), outline=(*color, 100), width=1)
-        for index in range(16):
-            theta = index * math.tau / 16
-            draw.line([(cx+rx*0.92*math.cos(theta), cy+ry*0.92*math.sin(theta)),
-                       (cx+rx*math.cos(theta), cy+ry*math.sin(theta))], fill=(*color, 150), width=1)
-        trail = [(cx+rx*math.cos(angle-step/32), cy+ry*math.sin(angle-step/32)) for step in range(22)]
-        draw.line(trail, fill=(*bright, 210), width=2)
-        px, py = cx + rx * math.cos(angle), cy + ry * math.sin(angle)
-        draw.ellipse((px-2, py-2, px+2, py+2), fill=(*bright, 250))
+        # Dual counter-rotating rune rings + tapered comet sweep
+        draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=(*color, 130), width=2)
+        draw.ellipse((cx - rx * 0.88, cy - ry * 0.88, cx + rx * 0.88, cy + ry * 0.88), outline=(*bright, 95), width=1)
+        for index in range(24):
+            theta = angle * 0.5 + index * math.tau / 24
+            inner_r = 0.88 if index % 3 == 0 else 0.93
+            draw.line([(cx + rx * inner_r * math.cos(theta), cy + ry * inner_r * math.sin(theta)),
+                       (cx + rx * math.cos(theta), cy + ry * math.sin(theta))],
+                      fill=(*(bright if index % 3 == 0 else color), 205 if index % 3 == 0 else 130),
+                      width=2 if index % 3 == 0 else 1)
+        for index in range(6):
+            th = -angle + index * math.tau / 6
+            px, py = cx + rx * 0.94 * math.cos(th), cy + ry * 0.94 * math.sin(th)
+            draw.polygon([(px, py - 3), (px + 2.5, py), (px, py + 3), (px - 2.5, py)], fill=(*bright, 225))
+        for step in range(26, 0, -1):
+            th = angle - step * 0.045
+            nx, ny = cx + rx * math.cos(th), cy + ry * math.sin(th)
+            t = 1 - step / 27
+            r_pt = 1.0 + 2.5 * t
+            draw.ellipse((nx - r_pt, ny - r_pt, nx + r_pt, ny + r_pt),
+                         fill=(*(bright if step < 5 else color), round(245 * t ** 1.7)))
     if "fire" in selected:
-        flame_width = max(2.5, (width-pad*2) / 16)
-        fire_alpha = Image.new("L", alpha.size)
+        # 3-layer licking flame aura clipped neatly to the image width + rising sparks
+        flame_width = max(2.8, (width - pad * 2) / 18)
+        x_min, x_max = float(pad + 1), float(width - pad - 1)
+        deep = tuple(max(0, round(c * 0.72)) for c in color)
+        fire_outer = Image.new("L", alpha.size)
+        fire_mid = Image.new("L", alpha.size)
         fire_core = Image.new("L", alpha.size)
         for index, (px, py) in enumerate(fire_anchors):
-            length = pad * (0.3 + 0.35 * (0.5 + 0.5 * math.sin(angle + index * 1.7)))
-            sway = pad * 0.24 * math.sin(angle * 2 + index)
-            for scale, opacity in ((1, 155), (0.5, 225)):
+            length = pad * (0.36 + 0.34 * (0.5 + 0.5 * math.sin(angle * 2 + index * 1.9)))
+            sway = pad * 0.18 * math.sin(angle * 2 + index * 1.3)
+            for target_mask, scale, opacity in (
+                (fire_outer, 1.05, 175),
+                (fire_mid, 0.76, 220),
+                (fire_core, 0.44, 245),
+            ):
                 fw, fh = flame_width * scale, length * scale
-                tip = (px + sway * scale, py - fh)
+                tip = (max(x_min, min(x_max, px + sway * scale)), max(2.0, py - fh))
                 curves = [
-                    [(px-fw, py+2), (px-fw*1.1, py-fh*0.25), (px+fw*0.25, py-fh*0.55), tip],
-                    [tip, (tip[0]+fw*0.15, py-fh*0.55), (px+fw*1.1, py-fh*0.35), (px+fw, py+2)],
+                    [(px - fw, py + 2), (px - fw * 1.02, py - fh * 0.28), (px + fw * 0.24, py - fh * 0.62), tip],
+                    [tip, (tip[0] + fw * 0.18, py - fh * 0.58), (px + fw * 1.0, py - fh * 0.34), (px + fw, py + 2)],
                 ]
-                points = []
+                pts = []
                 for curve in curves:
-                    for step in range(11):
-                        t = step / 10
-                        weights = ((1-t)**3, 3*(1-t)**2*t, 3*(1-t)*t*t, t**3)
-                        points.append(tuple(sum(weight*point[axis] for weight, point in zip(weights, curve)) for axis in (0, 1)))
-                ImageDraw.Draw(fire_alpha if scale == 1 else fire_core).polygon(points, fill=opacity)
-        for tint, mask in ((color, fire_alpha), (bright, fire_core)):
+                    for step in range(9):
+                        t = step / 8
+                        wts = ((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3)
+                        qx = sum(wt * pt[0] for wt, pt in zip(wts, curve))
+                        qy = sum(wt * pt[1] for wt, pt in zip(wts, curve))
+                        pts.append((max(x_min, min(x_max, qx)), qy))
+                ImageDraw.Draw(target_mask).polygon(pts, fill=opacity)
+            # Small rising flame ember
+            prog = (phase + (index * 0.37) % 1.0) % 1.0
+            ex = max(x_min, min(x_max, px + pad * 0.12 * math.sin(angle * 2 + index)))
+            ey = max(2.0, py - length * (0.62 + prog * 0.58))
+            eo = round(230 * math.sin(math.pi * prog) ** 2)
+            r_e = 1.0 + 1.2 * (1 - prog)
+            draw.ellipse((ex - r_e, ey - r_e, ex + r_e, ey + r_e), fill=(*bright, eo))
+        for tint, mask, blur in ((deep, fire_outer, 1.8), (color, fire_mid, 1.0), (bright, fire_core, 0.5)):
             flames = Image.new("RGBA", alpha.size, (*tint, 0))
-            flames.putalpha(mask.filter(ImageFilter.GaussianBlur(0.8)))
+            flames.putalpha(mask.filter(ImageFilter.GaussianBlur(blur)))
             layer = Image.alpha_composite(layer, flames)
         draw = ImageDraw.Draw(layer)
     if "lightning" in selected:
-        for side in (-1, 1):
-            points = []
-            for index in range(33):
-                theta = math.pi * (0.04 + 0.92 * index / 32)
-                ripple = pad * (0.2*math.sin(angle*2+index*2.1) + 0.09*math.sin(angle+index*4.3))
-                px = cx + (rx+ripple) * math.cos(theta)
-                py = cy + side * (ry+ripple*0.5) * math.sin(theta)
-                points.append((px, py))
-            draw.line(points, fill=(*color, 135), width=3)
-            draw.line(points, fill=(*bright, 235), width=1)
+        # Silhouette-hugging jagged electric arcs with micro-forks & 3-layer glow
+        bolt_rng = random.Random(int(phase * 24) * 97 + 13)
+        outer_rim = ImageChops.subtract(alpha.filter(ImageFilter.GaussianBlur(max(2, pad * 0.12))), alpha)
+        rim_tint = Image.new("RGBA", alpha.size, (*color, 0))
+        rim_tint.putalpha(outer_rim.point([min(255, round(i * 1.4)) for i in range(256)]))
+        layer = Image.alpha_composite(layer, rim_tint)
+        draw = ImageDraw.Draw(layer)
+        # Sample real top & bottom contour anchors so bolts hug the title shape
+        sample_count = 16
+        for edge_idx in (0, 1):
+            anchors = []
+            for s in range(sample_count):
+                sx = pad + round((width - pad * 2 - 1) * s / max(1, sample_count - 1))
+                sx = max(0, min(width - 1, sx))
+                bbox = alpha.crop((sx, 0, sx + 1, height)).getbbox()
+                if bbox is not None:
+                    ay = bbox[1] if edge_idx == 0 else bbox[3]
+                    anchors.append((float(sx), float(ay)))
+            if len(anchors) < 2:
+                continue
+            pts = [anchors[0]]
+            for a0, a1 in zip(anchors[:-1], anchors[1:]):
+                mid_x = (a0[0] + a1[0]) / 2
+                jitter = bolt_rng.uniform(-pad * 0.34, pad * 0.34)
+                mid_y = max(2.0, min(height - 3.0, (a0[1] + a1[1]) / 2 + jitter))
+                pts.append((mid_x, mid_y))
+                # Occasional electric fork branching outward
+                if bolt_rng.random() < 0.48:
+                    dir_y = -1.0 if edge_idx == 0 else 1.0
+                    fork_len = bolt_rng.uniform(pad * 0.22, pad * 0.5)
+                    fx1 = mid_x + bolt_rng.uniform(-pad * 0.22, pad * 0.22)
+                    fy1 = max(2.0, min(height - 3.0, mid_y + dir_y * fork_len * 0.55))
+                    fx2 = fx1 + bolt_rng.uniform(-pad * 0.24, pad * 0.24)
+                    fy2 = max(2.0, min(height - 3.0, fy1 + dir_y * fork_len * 0.5))
+                    draw.line([(mid_x, mid_y), (fx1, fy1), (fx2, fy2)], fill=(*color, 175), width=2)
+                    draw.line([(mid_x, mid_y), (fx1, fy1), (fx2, fy2)], fill=(*bright, 245), width=1)
+                pts.append(a1)
+            draw.line(pts, fill=(*color, 110), width=5)
+            draw.line(pts, fill=(*color, 210), width=3)
+            draw.line(pts, fill=(*bright, 255), width=1)
     if "stars" in selected:
         for index in range(9):
             theta = index * math.tau / 9 + 0.15 * math.sin(angle)
@@ -595,10 +718,13 @@ def _draw_extra_effects(
     if "ripple" in selected:
         for index in range(3):
             progress = (phase + index / 3) % 1
-            scale = 0.4 + progress * 0.6
-            opacity = round(190 * math.sin(math.pi * progress) ** 2)
-            draw.ellipse((cx-rx*scale, cy-ry*scale, cx+rx*scale, cy+ry*scale),
-                         outline=(*color, opacity), width=2)
+            scale = 0.36 + progress * 0.64
+            opacity = round(235 * math.sin(math.pi * progress) ** 1.5)
+            # Soft wide trailing energy ring + crisp bright leading edge
+            draw.ellipse((cx - rx * scale, cy - ry * scale, cx + rx * scale, cy + ry * scale),
+                         outline=(*color, opacity // 2), width=5)
+            draw.ellipse((cx - rx * scale, cy - ry * scale, cx + rx * scale, cy + ry * scale),
+                         outline=(*bright, opacity), width=2)
     if "orbit" in selected:
         for index in range(12):
             theta = angle + index * math.tau / 12
@@ -607,12 +733,20 @@ def _draw_extra_effects(
             draw.ellipse((px-radius, py-radius, px+radius, py+radius),
                          fill=(*(bright if index % 3 == 0 else color), 210))
     if "comet" in selected:
-        for step in range(25, -1, -1):
-            theta = angle - step * 0.035
-            px, py = cx + rx * math.cos(theta), cy + ry * math.sin(theta)
-            radius = 0.6 + 2 * (1-step/26)
-            draw.ellipse((px-radius, py-radius, px+radius, py+radius),
-                         fill=(*(bright if step < 4 else color), round(245 * (1-step/26)**2)))
+        # 3 staggered shooting stars streaking around the title with long tapered tails
+        for index in range(3):
+            base_th = angle + index * math.tau / 3
+            for step in range(28, -1, -1):
+                th = base_th - step * 0.042
+                px, py = cx + rx * 0.96 * math.cos(th), cy + ry * 0.96 * math.sin(th)
+                t = 1 - step / 29
+                radius = 0.6 + 3.2 * (t ** 1.4)
+                draw.ellipse((px - radius, py - radius, px + radius, py + radius),
+                             fill=(*(bright if step < 4 else color), round(250 * (t ** 1.8))))
+            # Crisp star cross-glint on comet head
+            hx, hy = cx + rx * 0.96 * math.cos(base_th), cy + ry * 0.96 * math.sin(base_th)
+            draw.line([(hx - 5.5, hy), (hx + 5.5, hy)], fill=(*bright, 240), width=1)
+            draw.line([(hx, hy - 5.5), (hx, hy + 5.5)], fill=(*bright, 240), width=1)
     if selected & {"bubbles", "petals", "leaves", "confetti"}:
         for index in range(12):
             progress = (phase + index / 12) % 1
@@ -651,19 +785,20 @@ def _draw_extra_effects(
                          fill=(*color, round(65 + 25 * math.cos(theta))))
         layer = layer.filter(ImageFilter.GaussianBlur(max(1, pad/7)))
         draw = ImageDraw.Draw(layer)
-    if "aurora" in selected:
-        for side in (-1, 1):
-            for band in range(4):
-                outer, inner = [], []
-                for step in range(41):
-                    x = pad * 0.7 + (width-pad*1.4) * step / 40
-                    y = cy + side * ry * (0.78 + 0.13 * math.sin(angle + step * math.tau/40)) - side*pad*0.13*band
-                    depth = pad * (0.18 + 0.08 * math.sin(angle + step*0.3 + band))
-                    outer.append((x, y))
-                    inner.append((x, y-side*depth))
-                draw.polygon(outer + list(reversed(inner)),
-                             fill=(*(bright if band == 0 else color), 105-band*22))
-        layer = layer.filter(ImageFilter.GaussianBlur(1.2))
+    if "neon_pulse" in selected:
+        # Breathing double neon silhouette rim pulsing smoothly around the real title shape
+        breath = 0.5 + 0.5 * math.sin(angle * 2)
+        outer_r = max(2.0, pad * (0.14 + 0.14 * breath))
+        inner_r = max(1.0, pad * (0.06 + 0.04 * breath))
+        outer_rim = ImageChops.subtract(alpha.filter(ImageFilter.GaussianBlur(outer_r)), alpha)
+        inner_rim = ImageChops.subtract(alpha.filter(ImageFilter.GaussianBlur(inner_r)), alpha)
+        o_layer = Image.new("RGBA", alpha.size, (*color, 0))
+        o_layer.putalpha(outer_rim.point([min(255, round(i * (1.1 + 0.9 * breath))) for i in range(256)]))
+        i_layer = Image.new("RGBA", alpha.size, (*bright, 0))
+        i_layer.putalpha(inner_rim.point([min(255, round(i * (1.6 + 1.2 * breath))) for i in range(256)]))
+        layer = Image.alpha_composite(layer, o_layer)
+        layer = Image.alpha_composite(layer, i_layer)
+        draw = ImageDraw.Draw(layer)
     if "plasma" in selected:
         for band in (-1, 1):
             points = []
@@ -708,15 +843,17 @@ def _draw_extra_effects(
                 points = [(px+reach*scale*math.cos(direction),
                            py+reach*scale*math.sin(direction)+progress**2*3) for scale in (0.6, 1)]
                 draw.line(points, fill=(*(bright if spark % 3 == 0 else color), opacity), width=1)
-    if "helix" in selected:
-        strands = []
-        for side in (-1, 1):
-            points = [(pad*0.7+(width-pad*1.4)*step/48,
-                       cy+side*ry*0.96*math.sin(angle+step*math.tau/48)) for step in range(49)]
-            draw.line(points, fill=(*(bright if side == 1 else color), 185), width=2)
-            strands.append(points)
-        for step in range(0, 49, 4):
-            draw.line([strands[0][step], strands[1][step]], fill=(*color, 75), width=1)
+    if "golden_dust" in selected:
+        # Layered bokeh stardust drifting diagonally across the title backdrop
+        for index in range(28):
+            prog = (phase + (index * 0.29) % 1.0) % 1.0
+            px = pad * 0.6 + (width - pad * 1.2) * ((index * 0.618 + prog * 0.28) % 1.0)
+            py = height - pad * 0.5 - prog * (height - pad * 1.0)
+            op = round(235 * math.sin(math.pi * prog) ** 1.4)
+            r = 1.0 + (index % 4) * 0.85
+            if index % 3 == 0:
+                draw.ellipse((px - r * 2.1, py - r * 2.1, px + r * 2.1, py + r * 2.1), fill=(*color, op // 5))
+            draw.ellipse((px - r, py - r, px + r, py + r), fill=(*(bright if index % 2 == 0 else color), op))
     if "diamonds" in selected:
         for index in range(8):
             theta = index * math.tau / 8
@@ -727,24 +864,31 @@ def _draw_extra_effects(
             draw.polygon(points, fill=(*color, 165))
             draw.line([points[3], points[0], points[1], points[2], points[3]], fill=(*bright, 220), width=1)
             draw.line([points[0], points[2]], fill=(*bright, 135), width=1)
-    if "radar" in selected:
-        draw.ellipse((cx-rx, cy-ry, cx+rx, cy+ry), outline=(*color, 70), width=1)
-        for step in range(24, -1, -1):
-            theta = angle - step*0.035
-            draw.polygon([(cx, cy), (cx+rx*math.cos(theta), cy+ry*math.sin(theta)),
-                          (cx+rx*math.cos(theta-0.04), cy+ry*math.sin(theta-0.04))],
-                         fill=(*color, round(100*(1-step/25))))
-        draw.line([(cx, cy), (cx+rx*math.cos(angle), cy+ry*math.sin(angle))],
-                  fill=(*bright, 220), width=1)
-    if "waves" in selected:
-        for index in range(22):
-            px = pad*0.8 + (width-pad*1.6)*index/21
-            pulse = 0.5 + 0.5*math.sin(angle*2 + index*0.8)
-            reach = pad * (0.1 + 0.24*pulse)
-            for side in (-1, 1):
-                py = cy + side*ry*0.86
-                draw.line([(px, py), (px, py+side*reach)], fill=(*color, 180), width=2)
-                draw.ellipse((px-1, py+side*reach-1, px+1, py+side*reach+1), fill=(*bright, 225))
+    if "shock_burst" in selected:
+        # Twin corner radial flare bursts pulsing cleanly in alternating rhythm
+        for idx, (fx, fy) in enumerate(((cx - rx * 0.68, cy - ry * 0.52), (cx + rx * 0.68, cy + ry * 0.52),
+                                        (cx + rx * 0.68, cy - ry * 0.52), (cx - rx * 0.68, cy + ry * 0.52))):
+            prog = (phase + idx * 0.25) % 1.0
+            fade = math.sin(math.pi * prog) ** 1.6
+            r = max(3.0, min(pad * 0.42, min(rx, ry) * (0.25 + 0.32 * prog)))
+            op = round(235 * fade)
+            draw.ellipse((fx - r * 0.8, fy - r * 0.8, fx + r * 0.8, fy + r * 0.8), fill=(*color, op // 5))
+            for k in range(8):
+                th = k * math.tau / 8 + idx * 0.3
+                draw.line([(fx, fy), (fx + r * math.cos(th), fy + r * math.sin(th))],
+                          fill=(*(bright if k % 2 == 0 else color), op), width=2 if k % 2 == 0 else 1)
+    if "spirit_flames" in selected:
+        # Twin orbiting glowing wisps with soft flame tails
+        for side in (-1, 1):
+            base_th = angle + (0.0 if side == 1 else math.pi)
+            for step in range(18, -1, -1):
+                th = base_th - step * 0.055
+                t = 1 - step / 19
+                px = cx + rx * 0.92 * math.cos(th)
+                py = cy + ry * 0.86 * math.sin(th) + math.sin(th * 3) * pad * 0.08
+                r = 1.5 + 4.8 * (t ** 1.35)
+                op = round(230 * (t ** 1.6))
+                draw.ellipse((px - r, py - r, px + r, py + r), fill=(*(bright if step < 3 else color), op))
     if "gears" in selected:
         radius = min(pad*0.6, rx*0.35, ry*0.5)
         for side in (-1, 1):
@@ -772,13 +916,13 @@ def _draw_extra_effects(
             draw.line(points, fill=(*color, 160), width=2)
             draw.line(points[-5:], fill=(*bright, 235), width=2)
     if selected & {"runes", "feathers", "rain", "crown", "wings", "lotus",
-                   "chain", "portals", "starburst", "magic_grid"}:
+                   "chain", "portals", "phoenix_plume", "magic_grid"}:
         _draw_ornament_effects(layer, pad, color, phase, selected)
     if selected & {"constellation", "saturn", "crescent", "lanterns", "snowflakes",
-                   "swords", "shield", "ribbons", "hexagons", "light_curtain"}:
+                   "swords", "diamond_frame", "flame_trails", "hexagons", "starlight_fall"}:
         _draw_fantasy_effects(layer, pad, color, phase, selected)
     if selected & {"fan", "peacock", "hourglass", "dreamcatcher", "beads",
-                   "music_notes", "paper_planes", "scroll", "compass", "dragon_scales"}:
+                   "gem_sparkles", "paper_planes", "energy_blades", "sparkle_ring", "dragon_scales"}:
         _draw_enchanted_effects(layer, pad, color, phase, selected)
     halo = Image.new("RGBA", alpha.size, (*color, 0))
     bloom_radius = 2.5 if selected & {"fire", "lightning"} else 1.5
@@ -853,8 +997,12 @@ def generate_animation(
     alpha = base.getchannel("A")
     fire_anchors = []
     if "fire" in selected:
+        # Keep flame anchors inset from the left/right edges so flames stay within the image width.
+        inset = min(max(4, round(image.width * 0.05)), max(0, image.width // 6))
+        x_start = pad + inset
+        x_end = pad + image.width - 1 - inset
         for index in range(14):
-            px = pad + round((image.width-1) * index / 13)
+            px = x_start + round((x_end - x_start) * index / 13) if x_end > x_start else pad + image.width // 2
             bounds = alpha.crop((px, 0, px+1, height)).getbbox()
             if bounds is not None:
                 fire_anchors.append((px, bounds[1]))

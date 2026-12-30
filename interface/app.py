@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import queue
 import subprocess
@@ -13,6 +14,7 @@ import tkinter.colorchooser as colorchooser
 import tkinter.filedialog as filedialog
 import tkinter.messagebox as messagebox
 import tkinter.ttk as ttk
+import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -71,7 +73,6 @@ from interface.widgets import (
 )
 from interface.win32 import (
     WindowsFileDropTarget,
-    apply_dark_titlebar,
     enable_dpi_awareness,
 )
 
@@ -105,6 +106,22 @@ def _resolve_icon_path() -> Path | None:
         if p.is_file():
             return p
     return None
+
+
+def _load_logo_photo(master: tk.Misc, size: int) -> tk.PhotoImage:
+    icon_path = _resolve_icon_path()
+    if icon_path is not None:
+        try:
+            from PIL import Image
+
+            with Image.open(icon_path) as img:
+                rgba = img.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+                buf = io.BytesIO()
+                rgba.save(buf, format="PNG")
+            return tk.PhotoImage(master=master, data=buf.getvalue(), format="png")
+        except Exception:
+            pass
+    return load_svg_icon(master, "bolt", max(14, size // 2), ACCENT_SKY)
 
 
 class Gif2SwfApp:
@@ -252,22 +269,25 @@ class Gif2SwfApp:
         topbar.pack(fill="x")
         topbar.grid_columnconfigure(1, weight=1)
 
-        brand = tk.Frame(topbar, bg=BG_CARD)
+        brand = tk.Frame(topbar, bg=BG_CARD, cursor="hand2")
         brand.grid(row=0, column=0, sticky="w")
 
-        logo_cv = tk.Canvas(brand, width=32, height=32, bg=BG_CARD, highlightthickness=0, bd=0)
-        logo_cv.pack(side="left", padx=(0, 10))
-        draw_rounded_rect(logo_cv, 1, 1, 31, 31, 9, fill=ACCENT_SKY_SOFT, outline="#1E4976", width=1.2)
-        self._logo_photo = load_svg_icon(self.root, "bolt", 16, ACCENT_SKY)
+        logo_cv = tk.Canvas(brand, width=32, height=32, bg=BG_CARD, highlightthickness=0, bd=0, cursor="hand2")
+        logo_cv.pack(side="left", padx=(0))
+        self._logo_photo = _load_logo_photo(self.root, 30)
         logo_cv.create_image(16, 16, image=self._logo_photo, anchor="center")
 
-        tk.Label(
+        brand_lbl = tk.Label(
             brand,
             text="SWFTools",
             bg=BG_CARD,
             fg=TEXT,
             font=("Segoe UI", 14, "bold"),
-        ).pack(side="left")
+            cursor="hand2",
+        )
+        brand_lbl.pack(side="left")
+        for w in (brand, logo_cv, brand_lbl):
+            w.bind("<Button-1>", lambda _e: self._show_about_dialog())
 
         # Centered segmented pill tab switcher synced with ttk.Notebook
         tab_track = tk.Frame(
@@ -732,6 +752,94 @@ class Gif2SwfApp:
         self.notebook.select(self.animation_tab)
         self.animation_tab.set_active(True)
         self._refresh_top_tabs()
+
+    def _show_about_dialog(self) -> None:
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Thông tin")
+        dlg.configure(bg=BG_ROOT)
+        dlg.resizable(False, False)
+        dlg.transient(self.root)
+        dlg.grab_set()
+
+        wrap = tk.Frame(dlg, bg=BG_ROOT, padx=22, pady=18)
+        wrap.pack(fill="both", expand=True)
+
+        tk.Label(
+            wrap, text="Thông tin", bg=BG_ROOT, fg=TEXT,
+            font=("Segoe UI", 15, "bold"), anchor="w",
+        ).pack(fill="x")
+        tk.Label(
+            wrap, text="Thông tin ứng dụng", bg=BG_ROOT, fg=TEXT_MUTED,
+            font=("Segoe UI", 9), anchor="w",
+        ).pack(fill="x", pady=(2, 12))
+
+        tk.Frame(wrap, bg=BORDER, height=1).pack(fill="x", pady=(0, 14))
+
+        # Rounded card sized dynamically from content so no DPI can clip text
+        card_cv = tk.Canvas(wrap, width=376, height=190, bg=BG_ROOT, highlightthickness=0, bd=0)
+        card_cv.pack()
+        card = tk.Frame(card_cv, bg=BG_CARD)
+        card_win = card_cv.create_window(0, 0, window=card, anchor="center")
+
+        top_row = tk.Frame(card, bg=BG_CARD)
+        top_row.pack(fill="x", pady=(2, 12))
+        icon_cv = tk.Canvas(top_row, width=44, height=44, bg=BG_CARD, highlightthickness=0, bd=0)
+        icon_cv.pack(side="left", padx=(0, 12))
+        dlg_logo = _load_logo_photo(dlg, 42)
+        dlg._about_logo = dlg_logo  # type: ignore[attr-defined]
+        icon_cv.create_image(22, 22, image=dlg_logo, anchor="center")
+
+        title_col = tk.Frame(top_row, bg=BG_CARD)
+        title_col.pack(side="left", fill="x")
+        tk.Label(title_col, text="SWFTools", bg=BG_CARD, fg=TEXT,
+                 font=("Segoe UI", 13, "bold"), anchor="w").pack(fill="x")
+        tk.Label(title_col, text="v1.0.0", bg=BG_CARD, fg=TEXT_MUTED,
+                 font=("Segoe UI", 9), anchor="w").pack(fill="x")
+
+        tk.Frame(card, bg=BORDER, height=1).pack(fill="x", pady=(0, 12))
+
+        grid = tk.Frame(card, bg=BG_CARD)
+        grid.pack(fill="x")
+        grid.grid_columnconfigure(1, weight=1)
+
+        rows = (
+            ("Created by", "Hoàng Duy (DUYPLUS)", TEXT, None, "bold"),
+            ("Email", "duyplusdz@gmail.com", "#2DD4BF", "mailto:duyplusdz@gmail.com", "normal"),
+            ("Trang chủ", "github.com/duyplus", "#2DD4BF", "https://github.com/duyplus", "normal"),
+        )
+        for r_idx, (label, val, fg, url, weight) in enumerate(rows):
+            tk.Label(grid, text=label, bg=BG_CARD, fg=TEXT_MUTED,
+                     font=("Segoe UI", 9), anchor="w", width=11).grid(row=r_idx, column=0, sticky="w", pady=4)
+            lbl = tk.Label(
+                grid, text=val, bg=BG_CARD, fg=fg,
+                font=("Segoe UI", 9, weight), anchor="w",
+                cursor="hand2" if url else "arrow",
+            )
+            lbl.grid(row=r_idx, column=1, sticky="w", pady=4)
+            if url:
+                lbl.bind("<Button-1>", lambda _e, u=url: webbrowser.open(u))
+                lbl.bind("<Enter>", lambda _e, w=lbl: w.configure(fg=ACCENT_SKY))
+                lbl.bind("<Leave>", lambda _e, w=lbl, c=fg: w.configure(fg=c))
+
+        dlg.update_idletasks()
+        card_w = max(384, card.winfo_reqwidth() + 40)
+        card_h = card.winfo_reqheight() + 36
+        card_cv.configure(width=card_w, height=card_h)
+        draw_rounded_rect(card_cv, 1, 1, card_w - 1, card_h - 1, 12, fill=BG_CARD, outline=BORDER, width=1.0)
+        card_cv.coords(card_win, card_w / 2, card_h / 2)
+        card_cv.itemconfigure(card_win, width=card_w - 40, height=card_h - 36)
+        card_cv.tag_lower(card_cv.find_all()[-1])
+
+        dlg.bind("<Escape>", lambda _e: dlg.destroy())
+        dlg.update_idletasks()
+        pw = self.root.winfo_width()
+        ph = self.root.winfo_height()
+        px = self.root.winfo_rootx()
+        py = self.root.winfo_rooty()
+        dw = dlg.winfo_reqwidth()
+        dh = dlg.winfo_reqheight()
+        dlg.geometry(f"+{px + max(0, (pw - dw) // 2)}+{py + max(0, (ph - dh) // 2)}")
+        dlg.focus_force()
 
     def _select_top_tab(self, key: str) -> None:
         target = self.animation_tab if key == "anim" else self.gif_tab
@@ -2003,7 +2111,6 @@ def launch_gui() -> int:
     x = max(0, (screen_w - width) // 2)
     y = max(0, (screen_h - height) // 2)
     root.geometry(f"{width}x{height}+{x}+{y}")
-    apply_dark_titlebar(root, True)
 
     Gif2SwfApp(root)
     root.mainloop()

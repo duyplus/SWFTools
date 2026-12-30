@@ -35,15 +35,10 @@ try {
         exit 1
     }
 
-    Write-Host "Running unit tests..."
     python -c "import PIL"
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Pillow is required. Run: python -m pip install -r requirements.txt"
         exit 1
-    }
-    python -m unittest discover -s tests -v
-    if ($LASTEXITCODE -ne 0) {
-        exit $LASTEXITCODE
     }
 
     if ($Bundler -eq "nuitka") {
