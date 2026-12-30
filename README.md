@@ -59,5 +59,4 @@ SWFTools/
 
 ## Giấy phép
 
-Dự án được phát hành theo giấy phép **MIT License**.
-Xem chi tiết tại [MIT License](https://github.com/duyplus/SWFTools/blob/main/LICENSE).
+Dự án được phát hành theo giấy phép **[MIT License](https://github.com/duyplus/SWFTools/blob/main/LICENSE)**.
